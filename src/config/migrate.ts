@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PgDatabase } from '../modules/companies/infrastructure/database';
 
-/** Migraciones en orden: T-03 crea compañías, T-04 crea usuarios (RF-01). */
+/** Migraciones en orden: T-03 compañías, T-04 usuarios, T-05 refresh (RF-01, RF-02). */
 const MIGRACIONES = [
   {
     archivo: join(
@@ -27,6 +27,18 @@ const MIGRACIONES = [
       '002_usuarios.sql',
     ),
     descripcion: 'usuarios y hash de contraseña (T-04)',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'auth',
+      'infrastructure',
+      'migrations',
+      '003_refresh_tokens.sql',
+    ),
+    descripcion: 'refresh tokens y caducidad de sesión (T-05)',
   },
 ] as const;
 

@@ -18,6 +18,9 @@ export const esquemaVariablesEntorno = Joi.object({
   POSTGRES_PORT: Joi.number().integer().min(1).max(65535).default(5432),
   CORS_ORIGINS: Joi.string().default('http://localhost:5173'),
   JWT_SECRET: Joi.string().min(16).required(),
+  // T-05 (RF-02): el access caduca pronto (inactividad) y el refresh se renueva.
+  JWT_ACCESS_TTL: Joi.string().default('15m'),
+  JWT_REFRESH_TTL: Joi.string().default('7d'),
   // Solo demo: compañía por defecto para el registro anónimo de T-04 (RF-01).
   // En producción debe definirse explícitamente; nunca es un secreto.
   DEFAULT_COMPANY_ID: Joi.string()

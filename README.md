@@ -4,14 +4,15 @@ API REST de TosaBus: monolito modular con NestJS, TypeScript estricto y
 PostgreSQL. La base del repositorio y el entorno son de **T-01 (RNF-13)**.
 Incluye el módulo `companies` de **T-03: modelo de compañías y aislamiento de
 datos por compañía** (**RF-38, RF-39 y RF-40**) y el módulo `auth` de **T-04:
-registro de usuarios** (**RF-01**).
+registro de usuarios** (**RF-01**) y **T-05: inicio y cierre de sesión con JWT y
+roles** (**RF-02**).
 
-**T-05 (login y cierre de sesión con JWT) aún no está implementado.** El
-registro guarda la contraseña como hash bcrypt y deja la infraestructura lista;
-el endpoint de inicio de sesión que emite el token llega en T-05. El criterio
-de RF-01 «con datos válidos el usuario puede iniciar sesión» se verifica en
-T-04 comprobando que las credenciales quedan almacenadas de forma que el guard
-de T-03/JWT podrá validarlas.
+T-05 emite un access token de 15 minutos y un refresh token de 7 días: la
+sesión caduca por inactividad pero se renueva con uso. El `companyId` y el `rol`
+de los claims se leen siempre de la fila del usuario en la base de datos; el
+cliente nunca los envía (RF-40). Las pantallas por rol se implementan en la app
+y el panel en tareas posteriores: aquí se exponen los claims y se protegen los
+endpoints en el servidor.
 
 ## Requisitos
 
@@ -42,7 +43,9 @@ cp .env.example .env
 | `POSTGRES_PORT` | `5432` | Puerto de PostgreSQL publicado en el host. |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Orígenes permitidos, separados por comas (`*` solo en desarrollo). |
 | `JWT_SECRET` | valor largo de ejemplo | Secreto para firmar tokens; obligatorio y de al menos 16 caracteres. |
-| `DEFAULT_COMPANY_ID` | `00000000-0000-4000-8000-000000000001` | UUID de ejemplo para el registro anónimo de T-04. Debe existir en `companias`. Nunca se toma del cliente (RF-40). |
+| `JWT_ACCESS_TTL` | `15m` | Duración del access token (T-05, RF-02). Caduca por inactividad. |
+| `JWT_REFRESH_TTL` | `7d` | Duración del refresh token (T-05, RF-02). |
+| `DEFAULT_COMPANY_ID` | `00000000-0000-4000-8000-000000000001` | UUID de ejemplo para el registro anónimo y el login público. Debe existir en `companias`. Nunca se toma del cliente (RF-40). |
 
 Las variables se validan al arrancar con Joi (`src/config/env.validation.ts`).
 Si falta `JWT_SECRET` o un valor no es válido, el proceso se detiene con un
@@ -291,6 +294,84 @@ Para probar el registro anónimo necesitas una fila en `companias` cuyo `id`
 sea `DEFAULT_COMPANY_ID` (o cambiar la variable). El registro con token usa la
 compañía del JWT.
 
+## Módulo auth: sesión JWT (T-05, RF-02)
+
+Cubre **RF-02**: inicio y cierre de sesión con roles. Actor: todos. Prioridad
+alta. Criterio: cada rol ve solo las pantallas que le corresponden y la sesión
+caduca tras un tiempo de inactividad. Las pantallas por rol corresponden a la
+app y al panel (tareas posteriores); en el backend se expone el rol en el token
+y se protegen los endpoints.
+
+### Estructura añadida en T-05
+
+```
+src/modules/auth/
+├── domain/sesion.ts                  # Sesión pura: roles, TTL y expiración
+├── application/
+│   ├── iniciar-sesion.use-case.ts    # login: bcrypt + emisión de tokens
+│   ├── renovar-token.use-case.ts     # refresh: valida, rota y reemite
+│   ├── cerrar-sesion.use-case.ts     # logout: revoca el refresh
+│   ├── token-issuer.ts               # puerto de emisión/verificación
+│   ├── refresh.repository.ts         # puerto del repositorio de refresh
+│   ├── sesiones-memoria.ts           # dobles de prueba
+│   └── errores-aplicacion.ts         # CredencialesInvalidas, TokenInvalido, RefreshInvalido
+├── adapters/in/
+│   ├── auth-sesion.controller.ts     # POST /auth/login, /refresh, /logout
+│   ├── dto.ts                        # DTOs y respuestas de sesión
+│   ├── jwt-auth.guard.ts             # guard JWT real (Bearer access)
+│   └── roles.guard.ts                # @Roles(...) + guard de roles
+└── infrastructure/
+    ├── jwt-token-issuer.ts           # adaptador @nestjs/jwt
+    ├── postgres-refresh.repository.ts
+    ├── migrations/003_refresh_tokens.sql
+    └── tokens.ts                     # TOKEN_ISSUER, REFRESH_REPOSITORY
+```
+
+### Endpoints
+
+| Método | Ruta | Permiso | Descripción |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/login` | público | Correo + contraseña → `{ accessToken, refreshToken, rol, companyId, expiraEn }`. |
+| `POST` | `/api/v1/auth/refresh` | público con refresh token | Renueva el access y rota el refresh. |
+| `POST` | `/api/v1/auth/logout` | Bearer access | Revoca el refresh de la sesión. |
+| `GET` | `/api/v1/auth/perfil-sesion` | cualquier rol autenticado | Devuelve `companyId` y `rol` del token. |
+
+Errores: `401` para credenciales inválidas, token expirado o refresh revocado;
+`403` si el rol no está permitido por `@Roles`.
+
+**Claims del JWT:** `sub` (id de usuario), `companyId`, `rol`, `tipo`
+(`access` o `refresh`), `jti`, `iat` y `exp`. Un refresh token nunca se acepta
+como access y viceversa. El `companyId` del login se toma del entorno del
+servidor y se sustituye por el de la fila del usuario antes de emitir el token
+(RF-40: nunca del cuerpo). Los tokens de acceso y renovación comparten el `jti`,
+que es lo que se persiste en `refresh_tokens` (nunca el token en texto plano,
+RF-22).
+
+### Base de datos
+
+La migración `003_refresh_tokens.sql` crea `refresh_tokens` con `id uuid`,
+`usuario_id` (FK a `usuarios`), `company_id` (FK a `companias`), `jti` único,
+`expirado_en`, `revocado` y `creado_en`, con `ENABLE` + `FORCE ROW LEVEL
+SECURITY` y política por compañía (RF-40):
+
+```bash
+# Aplica 001, 002 y 003 en orden:
+$env:DATABASE_URL='postgresql://tosabus:tosabus@localhost:5432/tosabus'  # PowerShell
+npm.cmd run db:migrate:all
+npm.cmd run db:migrate            # alias equivalente
+```
+
+### Pruebas
+
+`src/modules/auth/domain/sesion.spec.ts` (reglas puras),
+`src/modules/auth/application/sesion.use-cases.spec.ts` (los tres casos de uso,
+credenciales inválidas, token expirado, refresh revocado),
+`src/modules/auth/infrastructure/jwt-token-issuer.spec.ts` y
+`postgres-refresh.repository.spec.ts` (adaptadores con dobles), y
+`test/auth-sesion.e2e-spec.ts` (integración HTTP: login correcto, 401, refresh
+expirado, logout y 403 por rol insuficiente). Ninguna depende de internet ni de
+PostgreSQL real.
+
 ## Calidad
 
 ```bash
@@ -310,14 +391,16 @@ src/
 ├── config/
 │   ├── api.ts              # Prefijo global compartido
 │   ├── env.validation.ts   # Validación de variables de entorno
-│   └── migrate.ts          # Ejecuta 001 y 002 en orden
+│   └── migrate.ts          # Ejecuta 001, 002 y 003 en orden
 └── modules/
     ├── README.md           # Patrón de capas y módulos previstos
-    ├── auth/               # T-04: registro de usuarios (RF-01)
+    ├── auth/               # T-04 registro (RF-01) + T-05 sesión JWT (RF-02)
     └── companies/          # T-03: compañías + aislamiento (RF-38/39/40)
 test/
 ├── setup-env.ts            # Variables ficticias solo para pruebas
-└── app.e2e-spec.ts         # Prueba e2e del estado de salud
+├── app.e2e-spec.ts         # Prueba e2e del estado de salud
+├── auth-registro.e2e-spec.ts  # Regresión DI de T-04
+└── auth-sesion.e2e-spec.ts # Integración de login/refresh/logout y roles
 ```
 
 Los demás módulos de negocio (`routes`, `fleet`, `trips`, `bookings`, `payments`,

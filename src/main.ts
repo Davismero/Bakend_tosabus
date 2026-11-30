@@ -32,6 +32,12 @@ async function bootstrap(): Promise<void> {
     .setTitle('TosaBus API')
     .setDescription('API REST de TosaBus. Documentación de los endpoints disponibles.')
     .setVersion('1.0')
+    .addBearerAuth({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+      in: 'header',
+    })
     .build();
   SwaggerModule.setup('docs', aplicacion, SwaggerModule.createDocument(aplicacion, documento));
 

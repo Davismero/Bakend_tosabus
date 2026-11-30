@@ -26,11 +26,17 @@ export class RegistroContexto {
     if (cabecera?.startsWith('Bearer ')) {
       return this.companyContext.obtener(peticion);
     }
+    return this.obtenerPublico();
+  }
 
+  /**
+   * Compañía de un endpoint público (login). El servidor la toma del entorno;
+   * el cliente NUNCA envía companyId (RF-40). El rol y el companyId definitivos
+   * del token se toman después de la fila del usuario en la base de datos.
+   */
+  obtenerPublico(): ContextoSeguridad {
     const companyId = this.configuracion.get<string>('DEFAULT_COMPANY_ID');
     if (!companyId) {
-      // Sin valor por defecto no se permite el registro anónimo: evitar crear
-      // usuarios huérfanos de compañía (RF-40).
       throw new Error('DEFAULT_COMPANY_ID no está configurado');
     }
     return { companyId, rol: 'pasajero' };

@@ -19,11 +19,15 @@ modules/<modulo>/
 ```
 
 El módulo `companies` (T-03) es la primera implementación de este patrón:
-`src/modules/companies/`. El módulo `auth` (T-04, RF-01) sigue el mismo patrón
-en `src/modules/auth/` y reutiliza `CompanyContext` y `DatabasePort` de
-`companies` en lugar de duplicarlos. Los puertos se definen como interfaces en
-`domain/` y se enlazan en el módulo con tokens de inyección (porque las
-interfaces de TypeScript no existen en tiempo de ejecución).
+`src/modules/companies/`. El módulo `auth` (T-04 RF-01 y T-05 RF-02) sigue el
+mismo patrón en `src/modules/auth/` y reutiliza `CompanyContext` y
+`DatabasePort` de `companies` en lugar de duplicarlos. Los puertos se definen
+como interfaces en `domain/` y se enlazan en el módulo con tokens de inyección
+(porque las interfaces de TypeScript no existen en tiempo de ejecución): por
+eso los guards y casos de uso que reciben `TokenIssuer` usan
+`@Inject(TOKEN_ISSUER)`; si se inyecta la interfaz directamente, Nest no puede
+resolverla en tiempo de ejecución (fallo ya encontrado en T-04 con
+`DatabasePort`).
 
 - Las dependencias apuntan **hacia el dominio**. El dominio no importa NestJS,
   el ORM ni ningún SDK externo.
@@ -40,7 +44,7 @@ interfaces de TypeScript no existen en tiempo de ejecución).
 
 | Módulo | Responsabilidad |
 |---|---|
-| `auth` | Registro de usuarios (T-04, RF-01); JWT, roles y sesión en T-05 |
+| `auth` | Registro (T-04, RF-01); sesión JWT, roles y caducidad (T-05, RF-02) |
 | `companies` | Compañías y aislamiento por compañía (RF-40) |
 | `routes` | Rutas, paradas, horarios y tarifas |
 | `fleet` | Buses y conductores |
