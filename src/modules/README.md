@@ -19,7 +19,9 @@ modules/<modulo>/
 ```
 
 El módulo `companies` (T-03) es la primera implementación de este patrón:
-`src/modules/companies/`. Los puertos se definen como interfaces en
+`src/modules/companies/`. El módulo `auth` (T-04, RF-01) sigue el mismo patrón
+en `src/modules/auth/` y reutiliza `CompanyContext` y `DatabasePort` de
+`companies` en lugar de duplicarlos. Los puertos se definen como interfaces en
 `domain/` y se enlazan en el módulo con tokens de inyección (porque las
 interfaces de TypeScript no existen en tiempo de ejecución).
 
@@ -38,7 +40,7 @@ interfaces de TypeScript no existen en tiempo de ejecución).
 
 | Módulo | Responsabilidad |
 |---|---|
-| `auth` | Autenticación JWT, roles y permisos |
+| `auth` | Registro de usuarios (T-04, RF-01); JWT, roles y sesión en T-05 |
 | `companies` | Compañías y aislamiento por compañía (RF-40) |
 | `routes` | Rutas, paradas, horarios y tarifas |
 | `fleet` | Buses y conductores |

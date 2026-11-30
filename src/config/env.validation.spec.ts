@@ -25,4 +25,21 @@ describe('validarVariablesEntorno', () => {
       validarVariablesEntorno({ ...configuracionBase(), PORT: 70000 }),
     ).toThrow(/Variables de entorno inválidas/);
   });
+
+  it('aplica una compañía demo por defecto al registro sin token (T-04)', () => {
+    const configuracion = validarVariablesEntorno(configuracionBase());
+
+    expect(configuracion.DEFAULT_COMPANY_ID).toBe(
+      '00000000-0000-4000-8000-000000000001',
+    );
+  });
+
+  it('rechaza un DEFAULT_COMPANY_ID que no es UUID', () => {
+    expect(() =>
+      validarVariablesEntorno({
+        ...configuracionBase(),
+        DEFAULT_COMPANY_ID: 'no-es-un-uuid',
+      }),
+    ).toThrow(/Variables de entorno inválidas/);
+  });
 });

@@ -81,6 +81,8 @@ import { COMPANY_REPOSITORY, DATABASE_PORT } from './infrastructure/tokens';
         new ObtenerCompania(repositorio),
     },
   ],
-  exports: [COMPANY_REPOSITORY, CompanyContext],
+  // DATABASE_PORT se exporta para que AuthModule (T-04) reutilice el mismo
+  // pool sin duplicar la infraestructura de base de datos (RF-40).
+  exports: [COMPANY_REPOSITORY, CompanyContext, DATABASE_PORT],
 })
 export class CompaniesModule {}

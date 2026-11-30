@@ -19,7 +19,8 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:e2e": "jest --testPathPattern=e2e-spec",
-    "db:migrate": "ts-node src/modules/companies/infrastructure/migrate.ts"
+    "db:migrate": "ts-node src/modules/companies/infrastructure/migrate.ts",
+    "db:migrate:all": "ts-node src/modules/companies/infrastructure/migrate.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -28,6 +29,8 @@
     "@nestjs/jwt": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/swagger": "^11.0.0",
+    "@types/bcrypt": "^6.0.0",
+    "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "joi": "^17.13.3",

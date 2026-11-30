@@ -2,12 +2,16 @@
 
 API REST de TosaBus: monolito modular con NestJS, TypeScript estricto y
 PostgreSQL. La base del repositorio y el entorno son de **T-01 (RNF-13)**.
-Esta rama añade el módulo `companies` de **T-03: modelo de compañías y
-aislamiento de datos por compañía**, que cubre **RF-38, RF-39 y RF-40**.
+Incluye el módulo `companies` de **T-03: modelo de compañías y aislamiento de
+datos por compañía** (**RF-38, RF-39 y RF-40**) y el módulo `auth` de **T-04:
+registro de usuarios** (**RF-01**).
 
-T-04 (registro de usuarios) y T-05 (login JWT) aún no están implementados:
-el guard decodifica y verifica un JWT existente, pero la emisión del token
-llega en T-05.
+**T-05 (login y cierre de sesión con JWT) aún no está implementado.** El
+registro guarda la contraseña como hash bcrypt y deja la infraestructura lista;
+el endpoint de inicio de sesión que emite el token llega en T-05. El criterio
+de RF-01 «con datos válidos el usuario puede iniciar sesión» se verifica en
+T-04 comprobando que las credenciales quedan almacenadas de forma que el guard
+de T-03/JWT podrá validarlas.
 
 ## Requisitos
 
@@ -38,6 +42,7 @@ cp .env.example .env
 | `POSTGRES_PORT` | `5432` | Puerto de PostgreSQL publicado en el host. |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Orígenes permitidos, separados por comas (`*` solo en desarrollo). |
 | `JWT_SECRET` | valor largo de ejemplo | Secreto para firmar tokens; obligatorio y de al menos 16 caracteres. |
+| `DEFAULT_COMPANY_ID` | `00000000-0000-4000-8000-000000000001` | UUID de ejemplo para el registro anónimo de T-04. Debe existir en `companias`. Nunca se toma del cliente (RF-40). |
 
 Las variables se validan al arrancar con Joi (`src/config/env.validation.ts`).
 Si falta `JWT_SECRET` o un valor no es válido, el proceso se detiene con un
@@ -197,14 +202,94 @@ No se cargan datos de ejemplo en la migración: los usados para verificar RLS
 son ficticios y se eliminaron después de la prueba. Los datos verosímiles
 definitivos llegan en T-41. No hay datos de tarjeta ni credenciales reales.
 
-## Calidad
+## Módulo auth (T-04)
+
+Cubre **RF-01**: registro de usuarios con correo y contraseña. Actor: Pasajero.
+Prioridad alta. Criterio: con datos válidos el usuario puede iniciar sesión
+(verificación diferida a T-05); un correo repetido se rechaza con un mensaje
+claro.
+
+### Estructura
+
+```
+src/modules/auth/
+├── domain/                       # Usuario + reglas puras (sin NestJS, ORM ni bcrypt)
+│   ├── usuario.entity.ts
+│   └── user.repository.ts        # puerto del repositorio
+├── application/                  # casos de uso (sin frameworks)
+│   ├── registrar-usuario.use-case.ts
+│   ├── password-hasher.ts        # puerto: hash de contraseñas
+│   ├── errores-aplicacion.ts     # CorreoYaRegistrado
+│   └── repositorio-memoria.ts    # dobles de prueba
+├── adapters/in/                  # REST, DTOs, Swagger y política de contexto
+│   ├── auth.controller.ts        # POST /auth/register
+│   ├── dto.ts
+│   └── registro-contexto.ts
+├── infrastructure/               # adaptadores de salida
+│   ├── bcrypt-hasher.ts          # adaptador de PasswordHasher
+│   ├── postgres-user.repository.ts
+│   ├── migrations/002_usuarios.sql
+│   └── tokens.ts
+└── auth.module.ts
+```
+
+### Endpoint
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `POST` | `/api/v1/auth/register` | Alta de usuario con correo y contraseña (RF-01). |
+
+Cuerpo: `{ "correo": "pasajero@ejemplo.com", "contrasena": "contraseña-segura" }`.
+La contraseña mínima es de 8 caracteres y el correo se valida con
+`class-validator`. La respuesta **nunca** incluye el hash. Errores: `400` para
+datos inválidos y `409` para correo duplicado, con mensajes en español.
+
+**El cuerpo NO acepta `companyId` ni `rol`**: se ignoran. El servidor los toma
+del contexto calculado por `CompanyContext` de T-03.
+
+### Política de registro anónimo — riesgo RF-40 (revisar)
+
+Para que un pasajero nuevo pueda registrarse sin tener aún un JWT, hay una
+política explícita en `adapters/in/registro-contexto.ts`:
+
+- **Con cabecera `Authorization: Bearer <token>`:** se reutiliza
+  `CompanyContext` de T-03. El `companyId` y el `rol` salen del JWT verificado,
+  nunca del body. Es el camino seguro y el que debe usarse en producción.
+- **Sin cabecera:** se permite el alta con `companyId = DEFAULT_COMPANY_ID`
+  (variable de entorno) y rol fijo `pasajero`. Es una **concesión de la demo**
+  para poder probar RF-01 antes de T-05.
+
+**Riesgo a evaluar por el revisor:** el registro sin token es una excepción
+del principio «companyId siempre del token» de RF-40. Cualquier persona que
+conozca el valor por defecto podría crear cuentas en esa compañía (no en otras:
+el índice único y RLS limitan el alcance). Mitigaciones ya aplicadas: el valor
+se lee solo del entorno del servidor, nunca del cliente; la FK exige que la
+compañía exista; RLS y el índice `(company_id, lower(correo))` impiden cruzar
+compañías. Recomendación: en cuanto T-05 emita JWT, exigir token para el alta
+de usuarios administradores/conductores y valorar si el registro de pasajeros
+debe pasar por un endpoint público aparte con su propio tenant. **No se ha
+implementado login, JWT de sesión ni cierre de sesión: eso es T-05.**
+
+### Base de datos y migraciones
+
+La migración `002_usuarios.sql` crea `usuarios` con `hash_contraseña`,
+`company_id` (FK a `companias`) e índice único `(company_id, lower(correo))`,
+además de `ENABLE` + `FORCE ROW LEVEL SECURITY` con política
+`company_id = current_setting('app.company_id', true)`. La consulta SQL es
+parametrizada y filtra por compañía. No se guardan contraseñas en texto plano
+ni datos de tarjeta (RF-22). bcrypt se usa solo en `infrastructure`, nunca en
+el dominio.
 
 ```bash
-npm.cmd run lint     # ESLint (TypeScript estricto, sin any)
-npm.cmd run build    # Compilación a dist/
-npm.cmd run test     # Jest: pruebas unitarias y e2e (sin internet ni BD)
-npm.cmd run format   # Prettier
+# Aplica 001 (T-03) y 002 (T-04) en orden:
+$env:DATABASE_URL='postgresql://tosabus:tosabus@localhost:5432/tosabus'  # PowerShell
+npm.cmd run db:migrate:all
+npm.cmd run db:migrate            # alias equivalente
 ```
+
+Para probar el registro anónimo necesitas una fila en `companias` cuyo `id`
+sea `DEFAULT_COMPANY_ID` (o cambiar la variable). El registro con token usa la
+compañía del JWT.
 
 ## Calidad
 
@@ -224,15 +309,17 @@ src/
 ├── app.controller.ts       # GET /api/v1/health
 ├── config/
 │   ├── api.ts              # Prefijo global compartido
-│   └── env.validation.ts   # Validación de variables de entorno
+│   ├── env.validation.ts   # Validación de variables de entorno
+│   └── migrate.ts          # Ejecuta 001 y 002 en orden
 └── modules/
     ├── README.md           # Patrón de capas y módulos previstos
+    ├── auth/               # T-04: registro de usuarios (RF-01)
     └── companies/          # T-03: compañías + aislamiento (RF-38/39/40)
 test/
 ├── setup-env.ts            # Variables ficticias solo para pruebas
 └── app.e2e-spec.ts         # Prueba e2e del estado de salud
 ```
 
-Los demás módulos de negocio (`auth`, `routes`, `fleet`, `trips`, `bookings`,
-`payments`, `tracking`, `notifications`, `reports`) se crean en sus tareas
-respectivas siguiendo el patrón documentado en `src/modules/README.md`.
+Los demás módulos de negocio (`routes`, `fleet`, `trips`, `bookings`, `payments`,
+`tracking`, `notifications`, `reports`) se crean en sus tareas respectivas
+siguiendo el patrón documentado en `src/modules/README.md`.

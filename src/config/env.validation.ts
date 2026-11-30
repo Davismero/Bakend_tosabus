@@ -18,6 +18,11 @@ export const esquemaVariablesEntorno = Joi.object({
   POSTGRES_PORT: Joi.number().integer().min(1).max(65535).default(5432),
   CORS_ORIGINS: Joi.string().default('http://localhost:5173'),
   JWT_SECRET: Joi.string().min(16).required(),
+  // Solo demo: compañía por defecto para el registro anónimo de T-04 (RF-01).
+  // En producción debe definirse explícitamente; nunca es un secreto.
+  DEFAULT_COMPANY_ID: Joi.string()
+    .guid({ version: 'uuidv4' })
+    .default('00000000-0000-4000-8000-000000000001'),
 }).unknown(true);
 
 export function validarVariablesEntorno(

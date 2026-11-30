@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PgDatabase } from '../modules/companies/infrastructure/database';
+
+/** Migraciones en orden: T-03 crea compañías, T-04 crea usuarios (RF-01). */
+const MIGRACIONES = [
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'companies',
+      'infrastructure',
+      'migrations',
+      '001_companias_rls.sql',
+    ),
+    descripcion: 'compañías y RLS (T-03)',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'auth',
+      'infrastructure',
+      'migrations',
+      '002_usuarios.sql',
+    ),
+    descripcion: 'usuarios y hash de contraseña (T-04)',
+  },
+] as const;
+
+/** Aplica todas las migraciones SQL. La URL se lee del entorno, nunca del repo. */
+export async function migrar(url: string): Promise<void> {
+  const base = new PgDatabase(url);
+  try {
+    for (const migracion of MIGRACIONES) {
+      await base.ejecutarScript(readFileSync(migracion.archivo, 'utf8'));
+      process.stdout.write(`Migración aplicada (${migracion.descripcion}).\n`);
+    }
+  } finally {
+    await base.cerrar();
+  }
+}
+
+export function urlPorDefecto(): string {
+  return (
+    process.env.DATABASE_URL ??
+    (process.env.NODE_ENV === 'production'
+      ? (() => {
+          throw new Error('DATABASE_URL no está definida');
+        })()
+      : 'postgresql://tosabus:tosabus@localhost:5432/tosabus')
+  );
+}
