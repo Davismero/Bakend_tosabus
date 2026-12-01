@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PgDatabase } from '../modules/companies/infrastructure/database';
 
-/** Migraciones en orden: T-03 compañías, T-04 usuarios, T-05 refresh, T-06 rutas (RF-01, RF-02, RF-05, RF-08). */
+/** Migraciones en orden: T-03 compañías, T-04 usuarios, T-05 refresh, T-06 rutas, T-07 horarios/tarifas (RF-01, RF-02, RF-05, RF-07, RF-08, RF-09). */
 const MIGRACIONES = [
   {
     archivo: join(
@@ -51,6 +51,18 @@ const MIGRACIONES = [
       '004_rutas_paradas.sql',
     ),
     descripcion: 'rutas y paradas con RLS (T-06, RF-05/RF-08)',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'schedules',
+      'infrastructure',
+      'migrations',
+      '005_horarios_tarifas.sql',
+    ),
+    descripcion: 'horarios y tarifas con RLS (T-07, RF-07/RF-09)',
   },
 ] as const;
 

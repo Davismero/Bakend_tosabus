@@ -78,13 +78,56 @@ coordenadas se validan en el dominio. Las consultas SQL filtran por `company_id`
 del JWT y ejecutan con RLS (RF-40). Los horarios y las tarifas **no** están en
 T-06: llegan en T-07.
 
+## Módulo schedules (T-07, RF-07, RF-08 y RF-09)
+
+`src/modules/schedules/` añade las entidades `Horario` y `Tarifa`, con sus
+casos de uso, controladores REST y repositorio PostgreSQL. Reutiliza
+`DatabasePort`, `CompanyContext`, `JwtAuthGuard` y `RolesGuard`, y para validar
+el sentido del tramo usa el puerto público `RouteRepository` de `routes` (no
+accede a sus tablas, §8).
+
+```
+src/modules/schedules/
+├── domain/                     # Horario, Tarifa y reglas puras
+│   ├── horario.entity.ts       # hora, días (1=domingo..7=sábado), vigencia
+│   ├── tarifa.entity.ts        # precio >0, tramo en sentido de la ruta, vigencia
+│   ├── vigencia.ts             # fechas y validación de días compartidas
+│   ├── errores-dominio.ts
+│   └── schedule.repository.ts  # puerto por compañía
+├── application/                # casos de uso + dobles y pruebas
+│   ├── consultar-tarifa-por-tramo.use-case.ts   # RF-07
+│   ├── listar-horarios-por-ruta.use-case.ts     # RF-05/RF-08
+│   ├── crear/editar/desactivar-horario.use-case.ts
+│   ├── crear/editar/desactivar-tarifa.use-case.ts
+│   ├── listar-tarifas-por-ruta.use-case.ts
+│   ├── errores-aplicacion.ts
+│   └── repositorio-memoria.ts
+├── adapters/in/                # SchedulesController y FaresController
+│   ├── schedules.controller.ts # @ApiTags('schedules')
+│   ├── fares.controller.ts     # @ApiTags('fares')
+│   └── dto.ts
+├── infrastructure/             # adaptadores de salida
+│   ├── postgres-schedule.repository.ts # usa DatabasePort.conContexto (RLS)
+│   ├── migrations/005_horarios_tarifas.sql
+│   ├── seed-schedules.ts       # npm run db:seed:schedules (datos ficticios)
+│   └── tokens.ts
+└── schedules.module.ts
+```
+
+RF-09 se resuelve por **vigencia**, no por mutación: un cambio de precio se
+publica como otra tarifa con `vigente_desde` futuro, y la anterior se cierra en
+la fecha previa. Las reservas antiguas consultan por fecha y siguen viendo su
+precio original. Los `companyId` siempre salen del JWT (RF-40) y RLS refuerza
+el aislamiento en `horarios` y `tarifas`.
+
 ## Módulos previstos
 
 | Módulo | Responsabilidad |
 |---|---|
 | `auth` | Registro (T-04, RF-01); sesión JWT, roles y caducidad (T-05, RF-02) |
 | `companies` | Compañías y aislamiento por compañía (RF-40) |
-| `routes` | Rutas y paradas (T-06, RF-05/RF-08); horarios y tarifas en T-07 |
+| `routes` | Rutas y paradas (T-06, RF-05/RF-08) |
+| `schedules` | Horarios y tarifas (T-07, RF-07/RF-09); horarios también RF-05/RF-08 |
 | `fleet` | Buses y conductores |
 | `trips` | Programación y ejecución de viajes |
 | `bookings` | Reservas, boletos y validación de QR |

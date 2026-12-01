@@ -6,7 +6,8 @@ Incluye el módulo `companies` de **T-03: modelo de compañías y aislamiento de
 datos por compañía** (**RF-38, RF-39 y RF-40**) y el módulo `auth` de **T-04:
 registro de usuarios** (**RF-01**) y **T-05: inicio y cierre de sesión con JWT y
 roles** (**RF-02**) y el módulo `routes` de **T-06: API de rutas y paradas**
-(**RF-05** y **RF-08**).
+(**RF-05** y **RF-08**), el módulo `schedules` de **T-07: API de horarios y
+tarifas** (**RF-07**, **RF-08** y **RF-09**).
 
 T-05 emite un access token de 15 minutos y un refresh token de 7 días: la
 sesión caduca por inactividad pero se renueva con uso. El `companyId` y el `rol`
@@ -457,6 +458,102 @@ API en local se eliminaron al terminar.
 sin BD), y `test/routes.e2e-spec.ts` (integración HTTP con dobles: RF-40 entre
 compañías, 403 a pasajero, paradas ordenadas y cambios reflejados al relistar).
 
+## Módulo schedules (T-07, RF-07, RF-08 y RF-09)
+
+Cubre **RF-07** (consulta de tarifas por tramo: el precio mostrado coincide con
+la tarifa configurada para el tramo), **RF-08** (gestión de horarios: crear,
+editar y desactivar; el cambio se refleja en la app sin reinstalarla) y
+**RF-09** (gestión de tarifas: un cambio solo afecta a las reservas nuevas).
+Los horarios se añaden como entidad con su API en T-07; las rutas y paradas ya
+vinieron en T-06.
+
+### Estructura
+
+```
+src/modules/schedules/
+├── domain/                    # Horario y Tarifa, reglas puras
+│   ├── horario.entity.ts      # hora HH:mm, días 1=domingo..7=sábado, vigencia
+│   ├── tarifa.entity.ts       # precio >0, tramo en sentido de la ruta, vigencia
+│   ├── vigencia.ts            # fechas compartidas
+│   ├── errores-dominio.ts
+│   └── schedule.repository.ts # puerto del repositorio (por compañía)
+├── application/               # casos de uso + dobles y pruebas
+│   ├── consultar-tarifa-por-tramo.use-case.ts   # RF-07
+│   ├── listar-horarios-por-ruta.use-case.ts     # RF-05/RF-08
+│   ├── crear/editar/desactivar-horario.use-case.ts
+│   ├── crear/editar/desactivar-tarifa.use-case.ts
+│   ├── listar-tarifas-por-ruta.use-case.ts
+│   └── repositorio-memoria.ts
+├── adapters/in/               # SchedulesController, FaresController, DTOs y Swagger
+├── infrastructure/            # PostgresScheduleRepository, migración 005, seed
+└── schedules.module.ts
+```
+
+### Endpoints
+
+Todos bajo `/api/v1` y con `Authorization: Bearer <token>` (JWT de T-05).
+El `companyId` se toma siempre del token, nunca del body, query ni params
+(RF-40).
+
+| Método | Ruta | Permiso | Descripción |
+|---|---|---|---|
+| `GET` | `/schedules?rutaId=&fecha=` | cualquier rol autenticado | Horarios activos y vigentes de una ruta, ordenados por hora (RF-05/RF-08). |
+| `POST` | `/schedules` | administrador / superadministrador | Alta de horario (RF-08). |
+| `PATCH` | `/schedules/:id` | administrador / superadministrador | Editar hora, días y vigencia (RF-08). |
+| `PATCH` | `/schedules/:id/desactivar` | administrador / superadministrador | Desactivar horario (RF-08). |
+| `GET` | `/fares/tramo?rutaId=&origenId=&destinoId=&fecha=` | pasajero (cualquier rol autenticado) | Precio vigente del tramo en esa fecha (RF-07). |
+| `GET` | `/fares?rutaId=` | administrador / superadministrador | Listar tarifas de una ruta (RF-09). |
+| `POST` | `/fares` | administrador / superadministrador | Alta de tarifa por tramo (RF-09). |
+| `PATCH` | `/fares/:id` | administrador / superadministrador | Editar precio, moneda y vigencia (RF-09). |
+| `PATCH` | `/fares/:id/desactivar` | administrador / superadministrador | Desactivar tarifa (RF-09). |
+
+Errores: `400` datos inválidos (hora, días, precio, vigencia, tramo invertido),
+`401` sin token, `403` rol insuficiente, `404` horario/tarifa inexistente o sin
+tarifa vigente para el tramo. Mensajes en español. Aparecen en Swagger bajo las
+etiquetas `schedules` y `fares`.
+
+### RF-09: cambios de tarifa sin alterar reservas antiguas
+
+Un cambio de precio se publica como una **tarifa nueva** con `vigente_desde`
+futuro; la anterior se cierra en la fecha previa (`vigente_hasta`). La consulta
+RF-07 resuelve por fecha, eligiendo la tarifa vigente con inicio más reciente.
+No se muta el precio de una tarifa ya aplicada: así una reserva antigua sigue
+viendo el precio que tenía. El dominio valida precio positivo, origen ≠ destino
+y que el tramo siga el sentido de la ruta (usando el puerto público
+`RouteRepository` de T-06, sin tocar sus tablas).
+
+### Base de datos y RLS
+
+La migración `005_horarios_tarifas.sql` crea `horarios` y `tarifas` con
+`company_id` (FK a `companias`), `ruta_id` (FK a `rutas`), FK de tarifas a
+`paradas`, `precio numeric(10,2) CHECK (precio > 0)`, `dias_semana integer[]`,
+vigencia `date`, índices por compañía/ruta y `ENABLE` + `FORCE ROW LEVEL
+SECURITY` con políticas por compañía (RF-40). `PgDatabase.conContexto` fija
+`app.company_id` desde el JWT en cada transacción.
+
+```bash
+# Aplica 001..005 en orden:
+$env:DATABASE_URL='postgresql://tosabus:tosabus@localhost:5432/tosabus'  # PowerShell
+npm.cmd run db:migrate:all
+```
+
+### Datos de ejemplo (ficticios)
+
+`npm.cmd run db:seed:schedules` inserta horarios y tarifas de ejemplo para las
+rutas de `db:seed:routes` ("Tosagua–Chone" y "Tosagua–Portoviejo"). Son
+**ficticios pero verosímiles**, sin datos de personas reales y sin cobros
+reales. Es idempotente y requiere haber ejecutado antes `db:seed:routes`.
+
+### Pruebas y verificación en local
+
+`src/modules/schedules/domain/*.spec.ts` (reglas puras),
+`src/modules/schedules/application/casos-de-uso.spec.ts` y
+`test/schedules.e2e-spec.ts` (dobles, sin BD: tarifa vigente por fecha, RF-09,
+403 a pasajero, RF-40 entre compañías, horarios ordenados). Se verificó además
+el arranque real con `npm.cmd run start`, login con JWT real y respuestas HTTP
+de los endpoints anteriores con la migración 005 aplicada; los datos de prueba
+se eliminaron al terminar.
+
 ## Calidad
 
 ```bash
@@ -476,18 +573,20 @@ src/
 ├── config/
 │   ├── api.ts              # Prefijo global compartido
 │   ├── env.validation.ts   # Validación de variables de entorno
-│   └── migrate.ts          # Ejecuta 001, 002, 003 y 004 en orden
+│   └── migrate.ts          # Ejecuta 001, 002, 003, 004 y 005 en orden
 └── modules/
     ├── README.md           # Patrón de capas y módulos previstos
     ├── auth/               # T-04 registro (RF-01) + T-05 sesión JWT (RF-02)
     ├── companies/          # T-03: compañías + aislamiento (RF-38/39/40)
-    └── routes/             # T-06: rutas y paradas (RF-05/RF-08)
+    ├── routes/             # T-06: rutas y paradas (RF-05/RF-08)
+    └── schedules/          # T-07: horarios y tarifas (RF-07/RF-08/RF-09)
 test/
 ├── setup-env.ts            # Variables ficticias solo para pruebas
 ├── app.e2e-spec.ts         # Prueba e2e del estado de salud
 ├── auth-registro.e2e-spec.ts  # Regresión DI de T-04
 ├── auth-sesion.e2e-spec.ts # Integración de login/refresh/logout y roles
-└── routes.e2e-spec.ts      # Integración de rutas, paradas y RF-40 (T-06)
+├── routes.e2e-spec.ts      # Integración de rutas, paradas y RF-40 (T-06)
+└── schedules.e2e-spec.ts   # Integración de tarifas/horarios y RF-40 (T-07)
 ```
 
 Los demás módulos de negocio (`fleet`, `trips`, `bookings`, `payments`,

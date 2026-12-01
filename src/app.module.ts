@@ -5,6 +5,7 @@ import { validarVariablesEntorno } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { RoutesModule } from './modules/routes/routes.module';
+import { SchedulesModule } from './modules/schedules/schedules.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { RoutesModule } from './modules/routes/routes.module';
     CompaniesModule,
     AuthModule,
     RoutesModule,
+    SchedulesModule,
   ],
   controllers: [AppController],
 })
