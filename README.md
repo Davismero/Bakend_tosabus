@@ -5,7 +5,8 @@ PostgreSQL. La base del repositorio y el entorno son de **T-01 (RNF-13)**.
 Incluye el módulo `companies` de **T-03: modelo de compañías y aislamiento de
 datos por compañía** (**RF-38, RF-39 y RF-40**) y el módulo `auth` de **T-04:
 registro de usuarios** (**RF-01**) y **T-05: inicio y cierre de sesión con JWT y
-roles** (**RF-02**).
+roles** (**RF-02**) y el módulo `routes` de **T-06: API de rutas y paradas**
+(**RF-05** y **RF-08**).
 
 T-05 emite un access token de 15 minutos y un refresh token de 7 días: la
 sesión caduca por inactividad pero se renueva con uso. El `companyId` y el `rol`
@@ -372,6 +373,90 @@ credenciales inválidas, token expirado, refresh revocado),
 expirado, logout y 403 por rol insuficiente). Ninguna depende de internet ni de
 PostgreSQL real.
 
+## Módulo routes (T-06, RF-05 y RF-08)
+
+Cubre **RF-05** (pasajero: listado de rutas activas con origen, destino y
+paradas ordenadas) y **RF-08** (administrador: crear, editar y desactivar rutas
+y gestionar paradas; el cambio se refleja en la app sin reinstalarla). Los
+horarios y las tarifas **no** se implementan aquí: son **T-07 (RF-07, RF-09)**.
+
+### Estructura
+
+```
+src/modules/routes/
+├── domain/                    # Ruta (agregado) + Parada, reglas puras
+│   ├── ruta.entity.ts
+│   ├── parada.entity.ts
+│   ├── errores-dominio.ts
+│   └── route.repository.ts
+├── application/               # casos de uso + dobles y pruebas
+│   ├── listar-rutas-activas.use-case.ts
+│   ├── obtener-ruta.use-case.ts
+│   ├── crear-ruta.use-case.ts
+│   ├── editar-ruta.use-case.ts
+│   ├── desactivar-ruta.use-case.ts
+│   ├── gestionar-paradas.use-case.ts
+│   ├── errores-aplicacion.ts
+│   └── repositorio-memoria.ts
+├── adapters/in/               # RoutesController, DTOs y Swagger
+├── infrastructure/            # PostgresRouteRepository, migración 004, seed
+└── routes.module.ts
+```
+
+### Endpoints
+
+Todos bajo `/api/v1` y con `Authorization: Bearer <token>` (JWT de T-05).
+El `companyId` se toma siempre del token, nunca del body, query ni params
+(RF-40).
+
+| Método | Ruta | Permiso | Descripción |
+|---|---|---|---|
+| `GET` | `/routes` | cualquier rol autenticado | Rutas activas con origen, destino y paradas ordenadas (RF-05). |
+| `GET` | `/routes/:id` | cualquier rol autenticado | Una ruta con sus paradas ordenadas. |
+| `POST` | `/routes` | administrador / superadministrador | Alta de ruta (RF-08). |
+| `PATCH` | `/routes/:id` | administrador / superadministrador | Editar nombre, origen y destino (RF-08). |
+| `PATCH` | `/routes/:id/desactivar` | administrador / superadministrador | Desactivar ruta (RF-08). |
+| `POST` | `/routes/:id/paradas` | administrador / superadministrador | Alta de parada (RF-08). |
+| `PATCH` | `/routes/:id/paradas/:paradaId` | administrador / superadministrador | Editar parada (RF-08). |
+| `DELETE` | `/routes/:id/paradas/:paradaId` | administrador / superadministrador | Baja de parada y compactación de órdenes (RF-08). |
+| `PATCH` | `/routes/:id/paradas/reordenar` | administrador / superadministrador | Reordenar paradas (RF-08). |
+
+Errores: `400` dominio inválido (coordenadas, órdenes duplicados), `401` sin
+token, `403` rol insuficiente, `404` ruta o parada inexistente o de otra
+compañía. Los DTO usan `class-validator` y aparecen en Swagger bajo `routes`.
+
+### Base de datos y RLS
+
+La migración `004_rutas_paradas.sql` crea `rutas` y `paradas` con `company_id`
+(FK a `companias`), `ENABLE` + `FORCE ROW LEVEL SECURITY` y políticas por
+compañía. `paradas` tiene `UNIQUE (ruta_id, orden)` y `CHECK (orden >= 1)`.
+El repositorio usa `DatabasePort.conContexto` de T-03, por lo que RLS se aplica
+además del filtro explícito por compañía (RF-40). Para reordenar sin violar la
+restricción única se desplazan los órdenes con un offset alto y luego se
+asignan los definitivos.
+
+```bash
+# Aplica 001, 002, 003 y 004 en orden:
+$env:DATABASE_URL='postgresql://tosabus:tosabus@localhost:5432/tosabus'  # PowerShell
+npm.cmd run db:migrate:all
+```
+
+### Datos de ejemplo (ficticios)
+
+`npm.cmd run db:seed:routes` inserta en `DEFAULT_COMPANY_ID` dos rutas
+verosímiles de Tosagua ("Tosagua–Chone" y "Tosagua–Portoviejo") con sus
+paradas. Son **ficticios**, no contienen datos de personas reales y no activan
+cobros. Horarios y tarifas llegarán en T-07. Los datos usados para verificar la
+API en local se eliminaron al terminar.
+
+### Pruebas
+
+`src/modules/routes/domain/*.spec.ts` (reglas puras),
+`src/modules/routes/application/casos-de-uso.spec.ts` y
+`src/modules/routes/infrastructure/postgres-route.repository.spec.ts` (dobles,
+sin BD), y `test/routes.e2e-spec.ts` (integración HTTP con dobles: RF-40 entre
+compañías, 403 a pasajero, paradas ordenadas y cambios reflejados al relistar).
+
 ## Calidad
 
 ```bash
@@ -391,18 +476,20 @@ src/
 ├── config/
 │   ├── api.ts              # Prefijo global compartido
 │   ├── env.validation.ts   # Validación de variables de entorno
-│   └── migrate.ts          # Ejecuta 001, 002 y 003 en orden
+│   └── migrate.ts          # Ejecuta 001, 002, 003 y 004 en orden
 └── modules/
     ├── README.md           # Patrón de capas y módulos previstos
     ├── auth/               # T-04 registro (RF-01) + T-05 sesión JWT (RF-02)
-    └── companies/          # T-03: compañías + aislamiento (RF-38/39/40)
+    ├── companies/          # T-03: compañías + aislamiento (RF-38/39/40)
+    └── routes/             # T-06: rutas y paradas (RF-05/RF-08)
 test/
 ├── setup-env.ts            # Variables ficticias solo para pruebas
 ├── app.e2e-spec.ts         # Prueba e2e del estado de salud
 ├── auth-registro.e2e-spec.ts  # Regresión DI de T-04
-└── auth-sesion.e2e-spec.ts # Integración de login/refresh/logout y roles
+├── auth-sesion.e2e-spec.ts # Integración de login/refresh/logout y roles
+└── routes.e2e-spec.ts      # Integración de rutas, paradas y RF-40 (T-06)
 ```
 
-Los demás módulos de negocio (`routes`, `fleet`, `trips`, `bookings`, `payments`,
+Los demás módulos de negocio (`fleet`, `trips`, `bookings`, `payments`,
 `tracking`, `notifications`, `reports`) se crean en sus tareas respectivas
 siguiendo el patrón documentado en `src/modules/README.md`.

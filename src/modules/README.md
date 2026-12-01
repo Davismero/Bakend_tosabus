@@ -40,13 +40,51 @@ resolverla en tiempo de ejecución (fallo ya encontrado en T-04 con
 - Toda regla de negocio y caso de uso lleva pruebas unitarias sin depender de
   internet ni de servicios reales.
 
+## Módulo routes (T-06, RF-05 y RF-08)
+
+`src/modules/routes/` sigue el mismo patrón que `companies` y `auth` y reutiliza
+`DatabasePort`, `CompanyContext`, `JwtAuthGuard` y `RolesGuard`:
+
+```
+src/modules/routes/
+├── domain/                    # Ruta (agregado) + Parada, reglas puras
+│   ├── ruta.entity.ts
+│   ├── parada.entity.ts
+│   ├── errores-dominio.ts
+│   └── route.repository.ts    # puerto del repositorio (por compañía)
+├── application/               # casos de uso (sin frameworks)
+│   ├── listar-rutas-activas.use-case.ts   # RF-05
+│   ├── obtener-ruta.use-case.ts
+│   ├── crear-ruta.use-case.ts             # RF-08
+│   ├── editar-ruta.use-case.ts
+│   ├── desactivar-ruta.use-case.ts
+│   ├── gestionar-paradas.use-case.ts
+│   ├── errores-aplicacion.ts
+│   ├── repositorio-memoria.ts             # doble de prueba con RF-40
+│   └── casos-de-uso.spec.ts
+├── adapters/in/               # REST, DTOs y Swagger (@ApiTags('routes'))
+│   ├── routes.controller.ts
+│   └── dto.ts
+├── infrastructure/            # adaptadores de salida
+│   ├── postgres-route.repository.ts  # usa DatabasePort.conContexto (RLS)
+│   ├── migrations/004_rutas_paradas.sql
+│   ├── seed-routes.ts         # npm run db:seed:routes (datos ficticios)
+│   └── tokens.ts
+└── routes.module.ts
+```
+
+La Ruta mantiene sus paradas ordenadas desde 1, sin duplicados de orden; las
+coordenadas se validan en el dominio. Las consultas SQL filtran por `company_id`
+del JWT y ejecutan con RLS (RF-40). Los horarios y las tarifas **no** están en
+T-06: llegan en T-07.
+
 ## Módulos previstos
 
 | Módulo | Responsabilidad |
 |---|---|
 | `auth` | Registro (T-04, RF-01); sesión JWT, roles y caducidad (T-05, RF-02) |
 | `companies` | Compañías y aislamiento por compañía (RF-40) |
-| `routes` | Rutas, paradas, horarios y tarifas |
+| `routes` | Rutas y paradas (T-06, RF-05/RF-08); horarios y tarifas en T-07 |
 | `fleet` | Buses y conductores |
 | `trips` | Programación y ejecución de viajes |
 | `bookings` | Reservas, boletos y validación de QR |

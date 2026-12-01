@@ -20,7 +20,8 @@
     "test:cov": "jest --coverage",
     "test:e2e": "jest --testPathPattern=e2e-spec",
     "db:migrate": "ts-node src/modules/companies/infrastructure/migrate.ts",
-    "db:migrate:all": "ts-node src/modules/companies/infrastructure/migrate.ts"
+    "db:migrate:all": "ts-node src/modules/companies/infrastructure/migrate.ts",
+    "db:seed:routes": "ts-node src/modules/routes/infrastructure/seed-routes.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

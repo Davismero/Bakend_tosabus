@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PgDatabase } from '../modules/companies/infrastructure/database';
 
-/** Migraciones en orden: T-03 compañías, T-04 usuarios, T-05 refresh (RF-01, RF-02). */
+/** Migraciones en orden: T-03 compañías, T-04 usuarios, T-05 refresh, T-06 rutas (RF-01, RF-02, RF-05, RF-08). */
 const MIGRACIONES = [
   {
     archivo: join(
@@ -39,6 +39,18 @@ const MIGRACIONES = [
       '003_refresh_tokens.sql',
     ),
     descripcion: 'refresh tokens y caducidad de sesión (T-05)',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'routes',
+      'infrastructure',
+      'migrations',
+      '004_rutas_paradas.sql',
+    ),
+    descripcion: 'rutas y paradas con RLS (T-06, RF-05/RF-08)',
   },
 ] as const;
 
