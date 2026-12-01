@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { validarVariablesEntorno } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
 import { CompaniesModule } from './modules/companies/companies.module';
+import { FleetModule } from './modules/fleet/fleet.module';
 import { RoutesModule } from './modules/routes/routes.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 
@@ -19,6 +20,7 @@ import { SchedulesModule } from './modules/schedules/schedules.module';
     AuthModule,
     RoutesModule,
     SchedulesModule,
+    FleetModule,
   ],
   controllers: [AppController],
 })
