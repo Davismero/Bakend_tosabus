@@ -7,6 +7,7 @@ import { CompaniesModule } from './modules/companies/companies.module';
 import { FleetModule } from './modules/fleet/fleet.module';
 import { RoutesModule } from './modules/routes/routes.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
+import { TripsModule } from './modules/trips/trips.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { SchedulesModule } from './modules/schedules/schedules.module';
     RoutesModule,
     SchedulesModule,
     FleetModule,
+    TripsModule,
   ],
   controllers: [AppController],
 })
