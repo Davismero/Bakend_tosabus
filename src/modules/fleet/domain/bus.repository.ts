@@ -1,8 +1,7 @@
 import { Bus } from './bus.entity';
 
 /**
- * Puerto de salida del módulo fleet para buses (arquitectura hexagonal, §8).
- * Todas las operaciones llevan el companyId del JWT del servidor (RF-40).
+ * Puerto de salida del módulo fleet para buses (RF-32, RF-40).
  */
 export interface BusRepository {
   /** Lista los buses de la compañía ordenados por placa; opcionalmente solo activos. */
@@ -11,7 +10,7 @@ export interface BusRepository {
   /** Busca un bus por id dentro de la compañía. */
   buscarPorId(companyId: string, id: string): Promise<Bus | null>;
 
-  /** Verifica si ya existe otro bus con la misma placa normalizada en la compañía. */
+  /** Verifica si existe otra placa igual en la compañía. */
   existePlaca(
     companyId: string,
     placaNormalizada: string,
@@ -21,6 +20,6 @@ export interface BusRepository {
   /** Persiste un bus nuevo. */
   guardar(bus: Bus): Promise<Bus>;
 
-  /** Actualiza placa, capacidad y estado de un bus existente. */
+  /** Actualiza los datos o estado de un bus existente. */
   actualizar(bus: Bus): Promise<Bus | null>;
 }

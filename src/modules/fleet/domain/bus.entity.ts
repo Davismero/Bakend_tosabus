@@ -1,49 +1,50 @@
 import { ErrorDominioBus } from './errores-dominio';
 
-/** Estados operativos permitidos para un bus (RF-32). */
-export const ESTADOS_BUS = ['activo', 'mantenimiento', 'inactivo'] as const;
-
-export type EstadoBus = (typeof ESTADOS_BUS)[number];
-
 /** Datos para dar de alta o editar un bus (RF-32). */
 export interface DatosBus {
   placa: string;
+  modelo: string;
   capacidad: number;
-  estado?: EstadoBus;
 }
 
-const PATRON_PLACA = /^[A-Z0-9][A-Z0-9-]{2,19}$/;
+const PATRON_PLACA = /^[A-Z0-9-]{3,10}$/;
 
-/** Normaliza y valida la placa de un bus. */
-export function normalizarPlaca(placa: string): string {
-  if (typeof placa !== 'string') {
+function validarPlaca(placa: string): string {
+  if (typeof placa !== 'string' || placa.trim().length === 0) {
     throw new ErrorDominioBus('La placa del bus es obligatoria');
   }
   const limpia = placa.trim().toUpperCase();
   if (!PATRON_PLACA.test(limpia)) {
     throw new ErrorDominioBus(
-      'La placa debe tener entre 3 y 20 caracteres alfanuméricos o guiones',
+      'La placa debe tener entre 3 y 10 caracteres alfanuméricos o guiones',
     );
   }
   return limpia;
 }
 
-function validarCapacidad(capacidad: number): number {
-  if (!Number.isInteger(capacidad) || capacidad < 1 || capacidad > 120) {
+function validarModelo(modelo: string): string {
+  if (typeof modelo !== 'string' || modelo.trim().length < 2) {
     throw new ErrorDominioBus(
-      'La capacidad del bus debe ser un entero entre 1 y 120 asientos',
+      'El modelo del bus es obligatorio (mínimo 2 caracteres)',
     );
   }
-  return capacidad;
+  const limpio = modelo.trim();
+  if (limpio.length > 100) {
+    throw new ErrorDominioBus('El modelo del bus no puede superar 100 caracteres');
+  }
+  return limpio;
 }
 
-function validarEstado(estado: EstadoBus): EstadoBus {
-  if (!ESTADOS_BUS.includes(estado)) {
+function validarCapacidad(capacidad: number): number {
+  if (typeof capacidad !== 'number' || !Number.isInteger(capacidad) || capacidad < 1) {
     throw new ErrorDominioBus(
-      `Estado de bus inválido. Valores permitidos: ${ESTADOS_BUS.join(', ')}`,
+      'La capacidad del bus debe ser un número entero mayor a 0',
     );
   }
-  return estado;
+  if (capacidad > 100) {
+    throw new ErrorDominioBus('La capacidad del bus no puede superar 100 asientos');
+  }
+  return capacidad;
 }
 
 /**
@@ -55,23 +56,25 @@ export class Bus {
     readonly id: string,
     readonly companyId: string,
     private placa: string,
+    private modelo: string,
     private capacidad: number,
-    private estado: EstadoBus,
+    private activo: boolean,
   ) {}
 
   static crear(datos: {
     id: string;
     companyId: string;
     placa: string;
+    modelo: string;
     capacidad: number;
-    estado?: EstadoBus;
   }): Bus {
     return new Bus(
       datos.id,
       datos.companyId,
-      normalizarPlaca(datos.placa),
+      validarPlaca(datos.placa),
+      validarModelo(datos.modelo),
       validarCapacidad(datos.capacidad),
-      validarEstado(datos.estado ?? 'activo'),
+      true,
     );
   }
 
@@ -80,50 +83,50 @@ export class Bus {
     id: string;
     companyId: string;
     placa: string;
+    modelo: string;
     capacidad: number;
-    estado: EstadoBus;
+    activo: boolean;
   }): Bus {
     return new Bus(
       datos.id,
       datos.companyId,
       datos.placa,
+      datos.modelo,
       datos.capacidad,
-      datos.estado,
+      datos.activo,
     );
   }
 
-  get placaBus(): string {
+  get numeroPlaca(): string {
     return this.placa;
+  }
+
+  get nombreModelo(): string {
+    return this.modelo;
   }
 
   get capacidadAsientos(): number {
     return this.capacidad;
   }
 
-  get estadoActual(): EstadoBus {
-    return this.estado;
-  }
-
   get estaActivo(): boolean {
-    return this.estado === 'activo';
+    return this.activo;
   }
 
-  /** Un bus desactivado o en mantenimiento no se asigna a viajes nuevos (RF-32). */
-  get esAsignableAViaje(): boolean {
-    return this.estado === 'activo';
-  }
-
-  /** Edita placa, capacidad y opcionalmente estado (RF-32). */
+  /** Edita los datos del bus validando invariantes (RF-32). */
   editar(datos: DatosBus): void {
-    this.placa = normalizarPlaca(datos.placa);
+    this.placa = validarPlaca(datos.placa);
+    this.modelo = validarModelo(datos.modelo);
     this.capacidad = validarCapacidad(datos.capacidad);
-    if (datos.estado !== undefined) {
-      this.estado = validarEstado(datos.estado);
-    }
   }
 
-  /** Desactiva el bus; deja de poder asignarse a viajes nuevos (RF-32). */
+  /** Desactiva el bus; no podrá asignarse a viajes nuevos (RF-32). */
   desactivar(): void {
-    this.estado = 'inactivo';
+    this.activo = false;
+  }
+
+  /** Reactiva el bus. */
+  activar(): void {
+    this.activo = true;
   }
 }

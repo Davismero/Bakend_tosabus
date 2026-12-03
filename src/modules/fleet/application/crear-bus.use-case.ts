@@ -1,5 +1,5 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
-import { Bus, EstadoBus } from '../domain/bus.entity';
+import { Bus } from '../domain/bus.entity';
 import { BusRepository } from '../domain/bus.repository';
 import { PlacaBusDuplicada } from './errores-aplicacion';
 
@@ -11,19 +11,23 @@ export class CrearBus {
   ) {}
 
   async ejecutar(
-    datos: { placa: string; capacidad: number; estado?: EstadoBus },
+    datos: {
+      placa: string;
+      modelo: string;
+      capacidad: number;
+    },
     contexto: ContextoSeguridad,
   ): Promise<Bus> {
     const bus = Bus.crear({
       id: this.generadorId(),
       companyId: contexto.companyId,
       placa: datos.placa,
+      modelo: datos.modelo,
       capacidad: datos.capacidad,
-      estado: datos.estado,
     });
     const duplicada = await this.repositorio.existePlaca(
       contexto.companyId,
-      bus.placaBus,
+      bus.numeroPlaca,
     );
     if (duplicada) {
       throw new PlacaBusDuplicada();

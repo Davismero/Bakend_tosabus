@@ -1,2 +1,7 @@
-/** Tokens de inyección de dependencias del módulo fleet (T-10, RF-32). */
-export const BUS_REPOSITORY = Symbol('BUS_REPOSITORY');
+import { InjectionToken } from '@nestjs/core';
+
+/** Tokens de inyección de dependencias del módulo fleet. */
+export const BUS_REPOSITORY = new InjectionToken<symbol>('BUS_REPOSITORY');
+export const CONDUCTOR_REPOSITORY = new InjectionToken<symbol>(
+  'CONDUCTOR_REPOSITORY',
+);

@@ -52,8 +52,9 @@ describe('PostgresBusRepository (adaptador SQL, T-10 RF-32/RF-40)', () => {
         id: 'bus-1',
         company_id: 'comp-a',
         placa: 'PBA-1234',
+        modelo: 'MAN',
         capacidad: 40,
-        estado: 'activo',
+        activo: true,
       },
     ]);
     const repositorio = new PostgresBusRepository(base);
@@ -61,10 +62,10 @@ describe('PostgresBusRepository (adaptador SQL, T-10 RF-32/RF-40)', () => {
     const buses = await repositorio.listar('comp-a', true);
 
     expect(buses).toHaveLength(1);
-    expect(buses[0].placaBus).toBe('PBA-1234');
+    expect(buses[0].numeroPlaca).toBe('PBA-1234');
     expect(base.llamadas[0].companyId).toBe('comp-a');
     expect(base.llamadas[0].sql).toContain('company_id = $1');
-    expect(base.llamadas[0].sql).toContain("estado = 'activo'");
+    expect(base.llamadas[0].sql).toContain('activo = true');
     expect(base.llamadas[0].parametros).toEqual(['comp-a']);
   });
 
@@ -79,6 +80,7 @@ describe('PostgresBusRepository (adaptador SQL, T-10 RF-32/RF-40)', () => {
       id: 'bus-1',
       companyId: 'comp-a',
       placa: 'PBA-1234',
+      modelo: 'MAN',
       capacidad: 40,
     });
 

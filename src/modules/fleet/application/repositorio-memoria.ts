@@ -7,9 +7,9 @@ export class RepositorioBusesMemoria implements BusRepository {
 
   async listar(companyId: string, soloActivos = false): Promise<Bus[]> {
     return Array.from(this.buses.values())
-      .filter((bus) => bus.companyId === companyId)
-      .filter((bus) => !soloActivos || bus.estaActivo)
-      .sort((a, b) => a.placaBus.localeCompare(b.placaBus));
+      .filter((b) => b.companyId === companyId)
+      .filter((b) => !soloActivos || b.estaActivo)
+      .sort((a, b) => a.numeroPlaca.localeCompare(b.numeroPlaca));
   }
 
   async buscarPorId(companyId: string, id: string): Promise<Bus | null> {
@@ -26,10 +26,10 @@ export class RepositorioBusesMemoria implements BusRepository {
     excluirId?: string,
   ): Promise<boolean> {
     return Array.from(this.buses.values()).some(
-      (bus) =>
-        bus.companyId === companyId &&
-        bus.placaBus.toUpperCase() === placaNormalizada &&
-        bus.id !== excluirId,
+      (b) =>
+        b.companyId === companyId &&
+        b.numeroPlaca.toUpperCase() === placaNormalizada &&
+        b.id !== excluirId,
     );
   }
 

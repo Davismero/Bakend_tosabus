@@ -19,7 +19,7 @@ export class EditarBus {
     bus.editar(datos);
     const duplicada = await this.repositorio.existePlaca(
       contexto.companyId,
-      bus.placaBus,
+      bus.numeroPlaca,
       id,
     );
     if (duplicada) {

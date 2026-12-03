@@ -1,36 +1,40 @@
 import { DatabasePort } from '../../companies/infrastructure/database';
-import { PlacaBusDuplicada } from '../application/errores-aplicacion';
-import { Bus, EstadoBus } from '../domain/bus.entity';
+import {
+  PlacaBusDuplicada,
+} from '../application/errores-aplicacion';
+import { Bus } from '../domain/bus.entity';
 import { BusRepository } from '../domain/bus.repository';
 
 interface FilaBus {
   id: string;
   company_id: string;
   placa: string;
+  modelo: string;
   capacidad: number;
-  estado: EstadoBus;
+  activo: boolean;
 }
 
-const COLUMNAS_BUS = 'id, company_id, placa, capacidad, estado';
+const COLUMNAS_BUS = 'id, company_id, placa, modelo, capacidad, activo';
 
 function aBus(fila: FilaBus): Bus {
   return Bus.restaurar({
     id: fila.id,
     companyId: fila.company_id,
     placa: fila.placa,
-    capacidad: Number(fila.capacidad),
-    estado: fila.estado,
+    modelo: fila.modelo,
+    capacidad: fila.capacidad,
+    activo: fila.activo,
   });
 }
 
-function esViolacionUnicaPlaca(error: unknown): boolean {
+function esViolacionUnica(error: unknown, restriccion: string): boolean {
   if (typeof error !== 'object' || error === null) {
     return false;
   }
   const pgError = error as { code?: string; constraint?: string };
   return (
     pgError.code === '23505' &&
-    (!pgError.constraint || pgError.constraint === 'buses_compania_placa_unica')
+    (!pgError.constraint || pgError.constraint === restriccion)
   );
 }
 
@@ -43,12 +47,12 @@ export class PostgresBusRepository implements BusRepository {
   constructor(private readonly base: DatabasePort) {}
 
   async listar(companyId: string, soloActivos = false): Promise<Bus[]> {
-    const filtroEstado = soloActivos ? " AND estado = 'activo'" : '';
+    const filtroActivo = soloActivos ? ' AND activo = true' : '';
     const filas = await this.base.conContexto<FilaBus>(
       companyId,
       `SELECT ${COLUMNAS_BUS}
          FROM buses
-        WHERE company_id = $1${filtroEstado}
+        WHERE company_id = $1${filtroActivo}
         ORDER BY placa ASC`,
       [companyId],
     );
@@ -95,20 +99,22 @@ export class PostgresBusRepository implements BusRepository {
     try {
       const filas = await this.base.conContexto<FilaBus>(
         bus.companyId,
-        `INSERT INTO buses (id, company_id, placa, capacidad, estado)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO buses
+           (id, company_id, placa, modelo, capacidad, activo)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING ${COLUMNAS_BUS}`,
         [
           bus.id,
           bus.companyId,
-          bus.placaBus,
+          bus.numeroPlaca,
+          bus.nombreModelo,
           bus.capacidadAsientos,
-          bus.estadoActual,
+          bus.estaActivo,
         ],
       );
       return aBus(filas[0]);
     } catch (error) {
-      if (esViolacionUnicaPlaca(error)) {
+      if (esViolacionUnica(error, 'buses_compania_placa_unica')) {
         throw new PlacaBusDuplicada();
       }
       throw error;
@@ -121,22 +127,24 @@ export class PostgresBusRepository implements BusRepository {
         bus.companyId,
         `UPDATE buses
             SET placa = $3,
-                capacidad = $4,
-                estado = $5,
+                modelo = $4,
+                capacidad = $5,
+                activo = $6,
                 updated_at = now()
           WHERE company_id = $1 AND id = $2
           RETURNING ${COLUMNAS_BUS}`,
         [
           bus.companyId,
           bus.id,
-          bus.placaBus,
+          bus.numeroPlaca,
+          bus.nombreModelo,
           bus.capacidadAsientos,
-          bus.estadoActual,
+          bus.estaActivo,
         ],
       );
       return filas.length > 0 ? aBus(filas[0]) : null;
     } catch (error) {
-      if (esViolacionUnicaPlaca(error)) {
+      if (esViolacionUnica(error, 'buses_compania_placa_unica')) {
         throw new PlacaBusDuplicada();
       }
       throw error;
