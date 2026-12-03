@@ -7,7 +7,7 @@ export interface DatosReserva {
   numeroAsiento: number;
 }
 
-/** Datos para validar un boleto por QR (T-20, RF-17). */
+/** Datos para validar un boleto por QR (T-20, RF-16). */
 export interface DatosValidacionQR {
   codigoQR: string;
   conductorId: string;
@@ -31,8 +31,14 @@ function validarPasajeroId(pasajeroId: string): string {
 }
 
 function validarNumeroAsiento(numeroAsiento: number): number {
-  if (typeof numeroAsiento !== 'number' || !Number.isInteger(numeroAsiento) || numeroAsiento < 1) {
-    throw new ErrorDominioBoleto('El número de asiento debe ser un entero mayor a 0');
+  if (
+    typeof numeroAsiento !== 'number' ||
+    !Number.isInteger(numeroAsiento) ||
+    numeroAsiento < 1
+  ) {
+    throw new ErrorDominioBoleto(
+      'El número de asiento debe ser un entero mayor a 0',
+    );
   }
   if (numeroAsiento > 100) {
     throw new ErrorDominioBoleto('El número de asiento no puede superar 100');
@@ -57,12 +63,12 @@ function validarConductorId(conductorId: string): string {
 }
 
 /**
- * Estados posibles de un boleto (RF-11, RF-17).
+ * Estados posibles de un boleto (RF-10, RF-13).
  */
 type EstadoBoleto = 'reservado' | 'pagado' | 'emitido' | 'usado' | 'cancelado';
 
 /**
- * Entidad Boleto de TosaBus (T-15, T-17, T-20, RF-11, RF-17, RF-22).
+ * Entidad Boleto de TosaBus (T-15, T-17, T-20, RF-10, RF-13, RF-22).
  * Reglas puras sin dependencias externas (§8 de AGENTS.md).
  */
 export class Boleto {
@@ -111,7 +117,7 @@ export class Boleto {
     this.estado = 'emitido';
   }
 
-  /** Validar el código QR por el conductor (T-20, RF-20). */
+  /** Validar el código QR por el conductor (T-20, RF-16). */
   validarQR(codigoQR: string, conductorId: string, viajeId: string): void {
     validarConductorId(conductorId);
     validarViajeId(viajeId);

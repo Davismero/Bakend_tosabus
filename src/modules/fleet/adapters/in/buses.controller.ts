@@ -59,10 +59,11 @@ function contextoDe(peticion: ContextoRequest): ContextoSeguridad {
 function aRespuesta(bus: Bus): BusResponseDto {
   return {
     id: bus.id,
-    placa: bus.placaBus,
+    placa: bus.numeroPlaca,
+    modelo: bus.nombreModelo,
     capacidad: bus.capacidadAsientos,
-    estado: bus.estadoActual,
-    asignableAViaje: bus.esAsignableAViaje,
+    estado: bus.estaActivo ? 'activo' : 'inactivo',
+    asignableAViaje: bus.estaActivo,
   };
 }
 
@@ -122,7 +123,9 @@ export class BusesController {
 
   @Get(':id')
   @Roles('administrador', 'superadministrador')
-  @ApiOperation({ summary: 'Consulta un bus por id dentro de la compañía (RF-32)' })
+  @ApiOperation({
+    summary: 'Consulta un bus por id dentro de la compañía (RF-32)',
+  })
   @ApiOkResponse({ type: BusResponseDto })
   @ApiNotFoundResponse({ description: 'Bus no encontrado' })
   @ApiForbiddenResponse({ description: 'Se requiere rol de administrador' })
@@ -142,7 +145,9 @@ export class BusesController {
   @ApiOperation({ summary: 'Da de alta un bus en la flota (RF-32)' })
   @ApiCreatedResponse({ type: BusResponseDto })
   @ApiBadRequestResponse({ description: 'Placa, capacidad o estado inválidos' })
-  @ApiConflictResponse({ description: 'Ya existe un bus con esa placa en la compañía' })
+  @ApiConflictResponse({
+    description: 'Ya existe un bus con esa placa en la compañía',
+  })
   @ApiForbiddenResponse({ description: 'Se requiere rol de administrador' })
   async crearBus(
     @Body() datos: CrearBusDto,
@@ -157,10 +162,14 @@ export class BusesController {
 
   @Patch(':id')
   @Roles('administrador', 'superadministrador')
-  @ApiOperation({ summary: 'Edita placa, capacidad y estado de un bus (RF-32)' })
+  @ApiOperation({
+    summary: 'Edita placa, capacidad y estado de un bus (RF-32)',
+  })
   @ApiOkResponse({ type: BusResponseDto })
   @ApiNotFoundResponse({ description: 'Bus no encontrado' })
-  @ApiConflictResponse({ description: 'Ya existe un bus con esa placa en la compañía' })
+  @ApiConflictResponse({
+    description: 'Ya existe un bus con esa placa en la compañía',
+  })
   @ApiForbiddenResponse({ description: 'Se requiere rol de administrador' })
   async editarBus(
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,

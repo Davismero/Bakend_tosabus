@@ -1,5 +1,5 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
-import { Bus } from '../domain/bus.entity';
+import { Bus, EstadoBus } from '../domain/bus.entity';
 import { BusRepository } from '../domain/bus.repository';
 import { PlacaBusDuplicada } from './errores-aplicacion';
 
@@ -15,6 +15,7 @@ export class CrearBus {
       placa: string;
       modelo: string;
       capacidad: number;
+      estado?: EstadoBus;
     },
     contexto: ContextoSeguridad,
   ): Promise<Bus> {
@@ -25,6 +26,9 @@ export class CrearBus {
       modelo: datos.modelo,
       capacidad: datos.capacidad,
     });
+    if (datos.estado === 'inactivo') {
+      bus.desactivar();
+    }
     const duplicada = await this.repositorio.existePlaca(
       contexto.companyId,
       bus.numeroPlaca,

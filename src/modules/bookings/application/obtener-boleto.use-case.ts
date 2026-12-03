@@ -1,4 +1,5 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
+import { Boleto } from '../domain/boleto.entity';
 import { BoletoRepository } from '../domain/boleto.repository';
 import { BoletoNoEncontrado } from './errores-aplicacion';
 
@@ -6,10 +7,7 @@ import { BoletoNoEncontrado } from './errores-aplicacion';
 export class ObtenerBoleto {
   constructor(private readonly repositorio: BoletoRepository) {}
 
-  async ejecutar(
-    id: string,
-    contexto: ContextoSeguridad,
-  ): Promise<Boleto> {
+  async ejecutar(id: string, contexto: ContextoSeguridad): Promise<Boleto> {
     const boleto = await this.repositorio.buscarPorId(contexto.companyId, id);
     if (!boleto) {
       throw new BoletoNoEncontrado();

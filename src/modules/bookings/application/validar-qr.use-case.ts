@@ -1,9 +1,14 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
 import { Boleto } from '../domain/boleto.entity';
 import { BoletoRepository } from '../domain/boleto.repository';
-import { BoletoQRInvalido, BoletoNoEmitido, ViajeNoCoincide } from './errores-aplicacion';
+import {
+  BoletoNoEncontrado,
+  BoletoNoEmitido,
+  BoletoQRInvalido,
+  ViajeNoCoincide,
+} from './errores-aplicacion';
 
-/** RF-20: valida el código QR de un boleto por el conductor. */
+/** RF-16: valida el código QR de un boleto por el conductor. */
 export class ValidarQR {
   constructor(private readonly repositorio: BoletoRepository) {}
 
@@ -24,7 +29,10 @@ export class ValidarQR {
       throw new BoletoNoEmitido();
     }
 
-    if (boleto.id !== datos.codigoQR.split('-')[2]?.toLowerCase() && boleto.getCodigoQR !== datos.codigoQR) {
+    if (
+      boleto.id !== datos.codigoQR.split('-')[2]?.toLowerCase() &&
+      boleto.getCodigoQR !== datos.codigoQR
+    ) {
       throw new BoletoQRInvalido();
     }
 

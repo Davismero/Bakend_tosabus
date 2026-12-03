@@ -5,6 +5,12 @@ import { JwtTokenIssuer } from './jwt-token-issuer';
 
 const SECRETO = 'secreto-de-prueba-con-longitud-suficiente-123456';
 
+interface CargaUtilVerificada extends Record<string, unknown> {
+  exp: number;
+  iat: number;
+  jti: string;
+}
+
 function crearEmisor(): JwtTokenIssuer {
   const configuracion = {
     get: (clave: string): string | undefined =>
@@ -27,10 +33,10 @@ describe('JwtTokenIssuer (T-05, RF-02)', () => {
     });
 
     const jwt = new JwtService({});
-    const access = jwt.verify<Record<string, unknown>>(par.accessToken, {
+    const access = jwt.verify<CargaUtilVerificada>(par.accessToken, {
       secret: SECRETO,
     });
-    const refresh = jwt.verify<Record<string, unknown>>(par.refreshToken, {
+    const refresh = jwt.verify<CargaUtilVerificada>(par.refreshToken, {
       secret: SECRETO,
     });
 
@@ -78,6 +84,8 @@ describe('JwtTokenIssuer (T-05, RF-02)', () => {
       },
       { secret: SECRETO, expiresIn: -10 },
     );
-    await expect(emisor.verificar(expirado)).rejects.toBeInstanceOf(TokenInvalido);
+    await expect(emisor.verificar(expirado)).rejects.toBeInstanceOf(
+      TokenInvalido,
+    );
   });
 });

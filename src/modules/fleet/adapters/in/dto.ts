@@ -20,6 +20,15 @@ export class CrearBusDto {
   @MaxLength(20)
   placa!: string;
 
+  @ApiProperty({
+    example: 'Mercedes-Benz OF 1721',
+    description: 'Modelo del bus',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'El modelo del bus es obligatorio' })
+  @MaxLength(100)
+  modelo!: string;
+
   @ApiProperty({ example: 42, description: 'Cantidad de asientos (1 a 120)' })
   @IsInt({ message: 'La capacidad debe ser un número entero' })
   @Min(1)
@@ -45,6 +54,12 @@ export class EditarBusDto {
   @MaxLength(20)
   placa!: string;
 
+  @ApiProperty({ example: 'Mercedes-Benz OF 1721' })
+  @IsString()
+  @IsNotEmpty({ message: 'El modelo del bus es obligatorio' })
+  @MaxLength(100)
+  modelo!: string;
+
   @ApiProperty({ example: 45 })
   @IsInt({ message: 'La capacidad debe ser un número entero' })
   @Min(1)
@@ -64,7 +79,8 @@ export class EditarBusDto {
 
 export class ListarBusesQueryDto {
   @ApiPropertyOptional({
-    description: 'Si es true, devuelve solo buses activos disponibles para viaje',
+    description:
+      'Si es true, devuelve solo buses activos disponibles para viaje',
     example: true,
   })
   @IsOptional()
@@ -83,6 +99,9 @@ export class BusResponseDto {
 
   @ApiProperty({ example: 'PBA-1234' })
   placa!: string;
+
+  @ApiProperty({ example: 'Mercedes-Benz OF 1721' })
+  modelo!: string;
 
   @ApiProperty({ example: 42 })
   capacidad!: number;

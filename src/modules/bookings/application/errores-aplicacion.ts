@@ -1,4 +1,4 @@
-/** Errores de aplicación del módulo bookings (T-15, T-17, T-20, RF-11, RF-17, RF-22). */
+/** Errores de aplicación del módulo bookings (T-15, T-17, T-20, RF-10, RF-13, RF-16, RF-22). */
 
 export class BoletoNoEncontrado extends Error {
   constructor() {

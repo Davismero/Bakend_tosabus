@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PgDatabase } from '../modules/companies/infrastructure/database';
 
-/** Migraciones en orden: T-03 compañías, T-04 usuarios, T-05 refresh, T-06 rutas, T-07 horarios/tarifas, T-10 buses (RF-01, RF-02, RF-05, RF-07, RF-08, RF-09, RF-32). */
+/** Migraciones en orden: T-03 a T-15 (RF-01, RF-02, RF-05, RF-07, RF-08, RF-09, RF-11, RF-17, RF-32, RF-33, RF-34, RF-38, RF-39, RF-40). */
 const MIGRACIONES = [
   {
     archivo: join(
@@ -75,6 +75,42 @@ const MIGRACIONES = [
       '006_buses.sql',
     ),
     descripcion: 'buses de flota con RLS (T-10, RF-32)',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'fleet',
+      'infrastructure',
+      'migrations',
+      '007_conductores_asignaciones.sql',
+    ),
+    descripcion: 'conductores y asignaciones con RLS (T-11, RF-33)',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'trips',
+      'infrastructure',
+      'migrations',
+      '008_viajes.sql',
+    ),
+    descripcion: 'viajes con RLS (T-12, RF-34)',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'bookings',
+      'infrastructure',
+      'migrations',
+      '009_boletos_reservas.sql',
+    ),
+    descripcion: 'reservas y boletos con RLS (T-15, RF-11/RF-17)',
   },
 ] as const;
 

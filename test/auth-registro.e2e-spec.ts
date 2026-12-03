@@ -9,7 +9,12 @@ import { DATABASE_PORT } from '../src/modules/companies/infrastructure/tokens';
 import { AuthController } from '../src/modules/auth/adapters/in/auth.controller';
 import { RegistroContexto } from '../src/modules/auth/adapters/in/registro-contexto';
 import { RegistrarUsuario } from '../src/modules/auth/application/registrar-usuario.use-case';
-import { PASSWORD_HASHER, USER_REPOSITORY } from '../src/modules/auth/infrastructure/tokens';
+import { UserRepository } from '../src/modules/auth/domain/user.repository';
+import { Usuario } from '../src/modules/auth/domain/usuario.entity';
+import {
+  PASSWORD_HASHER,
+  USER_REPOSITORY,
+} from '../src/modules/auth/infrastructure/tokens';
 
 /**
  * Regresión del fallo real detectado al ejecutar la API: AuthModule no podía
@@ -26,9 +31,9 @@ describe('POST /api/v1/auth/register (T-04)', () => {
     cerrar: async () => undefined,
   };
 
-  const repositorioDoble = {
+  const repositorioDoble: UserRepository = {
     existeCorreo: async () => false,
-    guardar: async (usuario: unknown) => usuario,
+    guardar: async (usuario: Usuario) => usuario,
     buscarPorCorreo: async () => null,
   };
 
@@ -52,14 +57,20 @@ describe('POST /api/v1/auth/register (T-04)', () => {
         CompanyContext,
         RegistroContexto,
         { provide: DATABASE_PORT, useValue: baseDoble },
-        { provide: PASSWORD_HASHER, useValue: { hash: async () => 'hash-doble' } },
+        {
+          provide: PASSWORD_HASHER,
+          useValue: {
+            hash: async () => 'hash-doble',
+            comparar: async () => true,
+          },
+        },
         { provide: USER_REPOSITORY, useValue: repositorioDoble },
         {
           provide: RegistrarUsuario,
           useFactory: () =>
             new RegistrarUsuario(
               repositorioDoble,
-              { hash: async () => 'hash-doble' },
+              { hash: async () => 'hash-doble', comparar: async () => true },
               () => '00000000-0000-4000-8000-000000000099',
             ),
         },
@@ -81,7 +92,10 @@ describe('POST /api/v1/auth/register (T-04)', () => {
   it('resuelve las dependencias y no devuelve 500 al registrar', async () => {
     const respuesta = await request(aplicacion.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ correo: 'e2e.registro@ejemplo.com', contrasena: 'ClaveSegura123' });
+      .send({
+        correo: 'e2e.registro@ejemplo.com',
+        contrasena: 'ClaveSegura123',
+      });
 
     expect(respuesta.status).not.toBe(500);
     expect(respuesta.status).toBe(201);

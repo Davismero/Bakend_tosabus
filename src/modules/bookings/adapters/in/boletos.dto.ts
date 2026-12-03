@@ -4,17 +4,24 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Min,
 } from 'class-validator';
 
 export class CrearReservaDto {
-  @ApiProperty({ example: '11111111-1111-4111-8111-111111111111', description: 'ID del viaje' })
+  @ApiProperty({
+    example: '11111111-1111-4111-8111-111111111111',
+    description: 'ID del viaje',
+  })
   @IsString()
   @IsNotEmpty()
   @IsUUID('4')
   viajeId!: string;
 
-  @ApiProperty({ example: '22222222-2222-4222-8222-222222222222', description: 'ID del pasajero' })
+  @ApiProperty({
+    example: '22222222-2222-4222-8222-222222222222',
+    description: 'ID del pasajero',
+  })
   @IsString()
   @IsNotEmpty()
   @IsUUID('4')
@@ -27,18 +34,27 @@ export class CrearReservaDto {
 }
 
 export class ValidarQRDto {
-  @ApiProperty({ example: 'TSB-ABCD1234-EFGH5678', description: 'Código QR del boleto' })
+  @ApiProperty({
+    example: 'TSB-ABCD1234-EFGH5678',
+    description: 'Código QR del boleto',
+  })
   @IsString()
   @IsNotEmpty()
   codigoQR!: string;
 
-  @ApiProperty({ example: '33333333-3333-4333-8333-333333333333', description: 'ID del conductor' })
+  @ApiProperty({
+    example: '33333333-3333-4333-8333-333333333333',
+    description: 'ID del conductor',
+  })
   @IsString()
   @IsNotEmpty()
   @IsUUID('4')
   conductorId!: string;
 
-  @ApiProperty({ example: '11111111-1111-4111-8111-111111111111', description: 'ID del viaje' })
+  @ApiProperty({
+    example: '11111111-1111-4111-8111-111111111111',
+    description: 'ID del viaje',
+  })
   @IsString()
   @IsNotEmpty()
   @IsUUID('4')

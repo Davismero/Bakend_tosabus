@@ -61,8 +61,9 @@ describe('Conductores y asignaciones HTTP (T-11, RF-33/RF-40)', () => {
         id: busA1Id,
         companyId: compA,
         placa: 'PBA-1001',
+        modelo: 'Mercedes-Benz OF 1721',
         capacidad: 40,
-        estado: 'activo',
+        activo: true,
       }),
     );
     await repoBuses.guardar(
@@ -70,8 +71,9 @@ describe('Conductores y asignaciones HTTP (T-11, RF-33/RF-40)', () => {
         id: busA2Id,
         companyId: compA,
         placa: 'PBA-1002',
+        modelo: 'Mercedes-Benz OF 1721',
         capacidad: 40,
-        estado: 'activo',
+        activo: true,
       }),
     );
     await repoBuses.guardar(
@@ -79,8 +81,9 @@ describe('Conductores y asignaciones HTTP (T-11, RF-33/RF-40)', () => {
         id: busInactivoId,
         companyId: compA,
         placa: 'PBA-1003',
+        modelo: 'Mercedes-Benz OF 1721',
         capacidad: 40,
-        estado: 'inactivo',
+        activo: false,
       }),
     );
     await repoConductores.guardar(
@@ -169,7 +172,9 @@ describe('Conductores y asignaciones HTTP (T-11, RF-33/RF-40)', () => {
         {
           provide: AsignarConductorAViaje,
           useFactory: (r: RepositorioConductoresMemoria) =>
-            new AsignarConductorAViaje(r, verificarBus, () => crypto.randomUUID()),
+            new AsignarConductorAViaje(r, verificarBus, () =>
+              crypto.randomUUID(),
+            ),
           inject: [CONDUCTOR_REPOSITORY],
         },
         {
@@ -196,7 +201,9 @@ describe('Conductores y asignaciones HTTP (T-11, RF-33/RF-40)', () => {
   });
 
   it('sin token devuelve 401 y roles no administradores reciben 403 (RF-33)', async () => {
-    const sinToken = await request(aplicacion.getHttpServer()).get('/api/v1/drivers');
+    const sinToken = await request(aplicacion.getHttpServer()).get(
+      '/api/v1/drivers',
+    );
     expect(sinToken.status).toBe(401);
 
     const pasajero = await request(aplicacion.getHttpServer())

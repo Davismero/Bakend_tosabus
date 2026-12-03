@@ -32,10 +32,16 @@ import { ContextoSeguridad } from '../../../companies/application/contexto-segur
 import { CrearViaje } from '../../application/crear-viaje.use-case';
 import { DesactivarViaje } from '../../application/desactivar-viaje.use-case';
 import { EditarViaje } from '../../application/editar-viaje.use-case';
+import {
+  RutaNoEncontrada,
+  ViajeConCruceBus,
+  ViajeConCruceConductor,
+  ViajeNoEncontrado,
+} from '../../application/errores-aplicacion';
 import { ListarViajes } from '../../application/listar-viajes.use-case';
 import { ObtenerViaje } from '../../application/obtener-viaje.use-case';
+import { ErrorDominioViaje } from '../../domain/errores-dominio';
 import { Viaje } from '../../domain/viaje.entity';
-import { ViajeNoEncontrado } from './../application/errores-aplicacion';
 import {
   ViajeResponseDto,
   CrearViajeDto,
@@ -70,10 +76,13 @@ function traducirError(error: unknown): never {
   if (error instanceof ViajeNoEncontrado) {
     throw new NotFoundException(error.message);
   }
-  if (error.name === 'ViajeConCruceBus' || error.name === 'ViajeConCruceConductor') {
+  if (
+    error instanceof ViajeConCruceBus ||
+    error instanceof ViajeConCruceConductor
+  ) {
     throw new ConflictException(error.message);
   }
-  if (error.name === 'ErrorDominioViaje' || error.name === 'RutaNoEncontrada') {
+  if (error instanceof ErrorDominioViaje || error instanceof RutaNoEncontrada) {
     throw new BadRequestException(error.message);
   }
   throw error;
@@ -145,9 +154,7 @@ export class ViajesController {
     @Req() peticion: ContextoRequest,
   ): Promise<ViajeResponseDto> {
     try {
-      return aRespuesta(
-        await this.crear.ejecutar(datos, contextoDe(peticion)),
-      );
+      return aRespuesta(await this.crear.ejecutar(datos, contextoDe(peticion)));
     } catch (error) {
       return traducirError(error);
     }
@@ -187,10 +194,7 @@ export class ViajesController {
     @Req() peticion: ContextoRequest,
   ): Promise<ViajeResponseDto> {
     await this.desactivarCaso.ejecutar(id, contextoDe(peticion));
-    const actualizado = await this.obtener.ejecutar(
-      id,
-      contextoDe(peticion),
-    );
+    const actualizado = await this.obtener.ejecutar(id, contextoDe(peticion));
     return aRespuesta(actualizado);
   }
 }

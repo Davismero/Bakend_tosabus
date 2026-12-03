@@ -7,6 +7,10 @@ export interface DatosBus {
   capacidad: number;
 }
 
+/** Estados operativos que expone la API de flota (RF-32). */
+export const ESTADOS_BUS = ['activo', 'inactivo'] as const;
+export type EstadoBus = (typeof ESTADOS_BUS)[number];
+
 const PATRON_PLACA = /^[A-Z0-9-]{3,10}$/;
 
 function validarPlaca(placa: string): string {
@@ -30,19 +34,27 @@ function validarModelo(modelo: string): string {
   }
   const limpio = modelo.trim();
   if (limpio.length > 100) {
-    throw new ErrorDominioBus('El modelo del bus no puede superar 100 caracteres');
+    throw new ErrorDominioBus(
+      'El modelo del bus no puede superar 100 caracteres',
+    );
   }
   return limpio;
 }
 
 function validarCapacidad(capacidad: number): number {
-  if (typeof capacidad !== 'number' || !Number.isInteger(capacidad) || capacidad < 1) {
+  if (
+    typeof capacidad !== 'number' ||
+    !Number.isInteger(capacidad) ||
+    capacidad < 1
+  ) {
     throw new ErrorDominioBus(
       'La capacidad del bus debe ser un número entero mayor a 0',
     );
   }
   if (capacidad > 100) {
-    throw new ErrorDominioBus('La capacidad del bus no puede superar 100 asientos');
+    throw new ErrorDominioBus(
+      'La capacidad del bus no puede superar 100 asientos',
+    );
   }
   return capacidad;
 }

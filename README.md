@@ -7,7 +7,11 @@ datos por compañía** (**RF-38, RF-39 y RF-40**) y el módulo `auth` de **T-04:
 registro de usuarios** (**RF-01**) y **T-05: inicio y cierre de sesión con JWT y
 roles** (**RF-02**) y el módulo `routes` de **T-06: API de rutas y paradas**
 (**RF-05** y **RF-08**), el módulo `schedules` de **T-07: API de horarios y
-tarifas** (**RF-07**, **RF-08** y **RF-09**).
+tarifas** (**RF-07**, **RF-08** y **RF-09**), el módulo `fleet` de **T-10:
+API de buses (RF-32)** y **T-11: API de conductores (RF-33)**, el módulo
+`trips` de **T-12: programación de viajes (RF-34)** y el módulo `bookings` de
+**T-15: reservas y boletos (RF-11)** con la validación de QR de **T-20
+(RF-16)**.
 
 T-05 emite un access token de 15 minutos y un refresh token de 7 días: la
 sesión caduca por inactividad pero se renueva con uso. El `companyId` y el `rol`
@@ -60,12 +64,13 @@ repositorio; `.env` está ignorado por Git y por la imagen Docker.
 npm.cmd install
 # Solo la base de datos, desde este directorio:
 docker compose up -d db
+npm.cmd run db:migrate
 npm.cmd run start:dev
 ```
 
 Sin Docker, puedes iniciar PostgreSQL por tu cuenta y usar `DATABASE_URL` del
-`.env`. La API no abre conexión a la base de datos en T-01: el endpoint de
-salud es independiente de ella.
+`.env`. El endpoint de salud no depende de la base de datos, pero los módulos de
+negocio sí: aplica las migraciones antes de usarlos.
 
 - API: `http://localhost:3000/api/v1`
 - Salud: `GET http://localhost:3000/api/v1/health` → `{ "estado": "ok", "servicio": "tosabus-api" }`
@@ -76,6 +81,9 @@ salud es independiente de ella.
 ```bash
 # Construye la imagen y levanta PostgreSQL + API
 docker compose up -d --build
+
+# Aplica las migraciones 001 a 009 dentro del contenedor (una sola vez)
+docker compose exec api node dist/modules/companies/infrastructure/migrate.js
 
 # Ver estado y registros
 docker compose ps
@@ -554,14 +562,67 @@ el arranque real con `npm.cmd run start`, login con JWT real y respuestas HTTP
 de los endpoints anteriores con la migración 005 aplicada; los datos de prueba
 se eliminaron al terminar.
 
+## Módulos fleet, trips y bookings (T-10 a T-15)
+
+`fleet` (T-10 y T-11), `trips` (T-12) y `bookings` (T-15) siguen el mismo
+patrón por capas que los módulos anteriores. Todas las consultas filtran por el
+`company_id` del JWT y las tablas tienen RLS (RF-40); los roles se validan en el
+servidor.
+
+### Endpoints
+
+| Método | Ruta | Roles | Tarea |
+|---|---|---|---|
+| GET/POST | `/buses`, `/buses/:id` | administrador, superadministrador | T-10, RF-32 |
+| PATCH | `/buses/:id`, `/buses/:id/desactivar` | administrador, superadministrador | T-10, RF-32 |
+| GET/POST | `/drivers`, `/drivers/:id` | administrador, superadministrador | T-11, RF-33 |
+| PATCH | `/drivers/:id`, `/drivers/:id/desactivar` | administrador, superadministrador | T-11, RF-33 |
+| GET/POST | `/drivers/:id/asignaciones` | administrador, superadministrador | T-11, RF-33 |
+| GET/POST | `/trips`, `/trips/:id` | administrador, superadministrador | T-12, RF-34 |
+| PATCH | `/trips/:id`, `/trips/:id/desactivar` | administrador, superadministrador | T-12, RF-34 |
+| POST | `/bookings` | pasajero, administrador, superadministrador | T-15, RF-11 |
+| GET | `/bookings`, `/bookings/:id` | pasajero, conductor, administrador, superadministrador | T-15 |
+| POST | `/bookings/validar-qr` | conductor, administrador, superadministrador | T-20, RF-16 |
+
+### Contrato de flota
+
+`POST /buses` y `PATCH /buses/:id` reciben `placa`, `modelo`, `capacidad` y,
+opcionalmente, `estado` (`activo` o `inactivo`, por defecto `activo`). La
+respuesta incluye `estado` y `asignableAViaje`, derivados de `activo`; no se
+guardan por separado. `PATCH /buses/:id/desactivar` desactiva sin borrar y el
+bus deja de ser asignable a viajes nuevos (RF-32).
+Los conductores usan el mismo patrón: `activo` y `asignableAViaje` (RF-33).
+
+### Reservas y boletos
+
+`POST /bookings` reserva un asiento con una restricción única por viaje y
+asiento (RF-11) y devuelve el boleto en estado `reservado`, sin código QR. El QR
+se genera al confirmar el pago (RF-13); T-17 lo muestra en la app y T-20 lo
+valida el conductor. Los datos de tarjeta nunca pasan por esta API (RF-22).
+
+### Base de datos
+
+`npm.cmd run db:migrate` aplica en orden y de forma idempotente las migraciones
+001 a 009 (compañías, usuarios, refresh tokens, rutas, horarios, buses,
+conductores, viajes y boletos). En producción, `npm.cmd run db:migrate:prod`
+usa la copia compilada en `dist/`; `nest-cli.json` copia los `.sql` al compilar.
+
 ## Calidad
 
 ```bash
-npm.cmd run lint     # ESLint (TypeScript estricto, sin any)
-npm.cmd run build    # Compilación a dist/
-npm.cmd run test     # Jest: pruebas unitarias y e2e (sin internet ni BD)
-npm.cmd run format   # Prettier
+npm.cmd run lint      # ESLint (TypeScript estricto, sin any)
+npm.cmd run typecheck # tsc --noEmit sobre src y test
+npm.cmd run build     # Compilación a dist/ (incluye los .sql)
+npm.cmd test          # Jest: pruebas unitarias (sin internet ni BD)
+npm.cmd run test:e2e  # Jest: integración HTTP con dobles (sin internet ni BD)
+npm.cmd run format    # Prettier
 ```
+
+`npm.cmd ci` instala exactamente el `package-lock.json`. `npm.cmd audit
+--omit=dev` no reporta vulnerabilidades en dependencias de producción; quedan
+tres avisos moderados de desarrollo por `@nestjs/cli` 11 y su dependencia
+`glob`. Corregirlos exige subir a `@nestjs/cli` 12 (cambio mayor) y se hará en
+una tarea aparte.
 
 ## Estructura de carpetas
 
@@ -573,22 +634,26 @@ src/
 ├── config/
 │   ├── api.ts              # Prefijo global compartido
 │   ├── env.validation.ts   # Validación de variables de entorno
-│   └── migrate.ts          # Ejecuta 001, 002, 003, 004 y 005 en orden
+│   └── migrate.ts          # Ejecuta 001 a 009 en orden
 └── modules/
     ├── README.md           # Patrón de capas y módulos previstos
     ├── auth/               # T-04 registro (RF-01) + T-05 sesión JWT (RF-02)
     ├── companies/          # T-03: compañías + aislamiento (RF-38/39/40)
     ├── routes/             # T-06: rutas y paradas (RF-05/RF-08)
-    └── schedules/          # T-07: horarios y tarifas (RF-07/RF-08/RF-09)
+    ├── schedules/          # T-07: horarios y tarifas (RF-07/RF-08/RF-09)
+    ├── fleet/              # T-10 buses (RF-32) + T-11 conductores (RF-33)
+    ├── trips/              # T-12: programación de viajes (RF-34)
+    └── bookings/           # T-15 reservas (RF-11) + T-20 validación QR (RF-16)
 test/
 ├── setup-env.ts            # Variables ficticias solo para pruebas
 ├── app.e2e-spec.ts         # Prueba e2e del estado de salud
 ├── auth-registro.e2e-spec.ts  # Regresión DI de T-04
 ├── auth-sesion.e2e-spec.ts # Integración de login/refresh/logout y roles
 ├── routes.e2e-spec.ts      # Integración de rutas, paradas y RF-40 (T-06)
-└── schedules.e2e-spec.ts   # Integración de tarifas/horarios y RF-40 (T-07)
+├── schedules.e2e-spec.ts   # Integración de tarifas/horarios y RF-40 (T-07)
+├── buses.e2e-spec.ts       # Integración de flota y RF-40 (T-10)
+└── drivers.e2e-spec.ts     # Integración de conductores y asignaciones (T-11)
 ```
 
-Los demás módulos de negocio (`fleet`, `trips`, `bookings`, `payments`,
-`tracking`, `notifications`, `reports`) se crean en sus tareas respectivas
-siguiendo el patrón documentado en `src/modules/README.md`.
+Los módulos de pagos, seguimiento, notificaciones y reportes se crearán en sus
+tareas respectivas siguiendo el patrón documentado en `src/modules/README.md`.

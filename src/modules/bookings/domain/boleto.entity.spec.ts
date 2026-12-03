@@ -1,7 +1,7 @@
 import { Boleto } from './boleto.entity';
 import { ErrorDominioBoleto } from './errores-dominio';
 
-describe('Boleto (dominio, T-15, T-17, T-20 RF-11, RF-17, RF-22)', () => {
+describe('Boleto (dominio, T-15, T-17, T-20, RF-10, RF-13, RF-16, RF-22)', () => {
   const datosBase = {
     id: 'boleto-1',
     companyId: 'comp-a',
@@ -22,12 +22,12 @@ describe('Boleto (dominio, T-15, T-17, T-20 RF-11, RF-17, RF-22)', () => {
   });
 
   it('rechaza IDs de viaje, pasajero vacíos', () => {
-    expect(() =>
-      Boleto.crearReserva({ ...datosBase, viajeId: '' }),
-    ).toThrow(ErrorDominioBoleto);
-    expect(() =>
-      Boleto.crearReserva({ ...datosBase, pasajeroId: '' }),
-    ).toThrow(ErrorDominioBoleto);
+    expect(() => Boleto.crearReserva({ ...datosBase, viajeId: '' })).toThrow(
+      ErrorDominioBoleto,
+    );
+    expect(() => Boleto.crearReserva({ ...datosBase, pasajeroId: '' })).toThrow(
+      ErrorDominioBoleto,
+    );
   });
 
   it('rechaza número de asiento inválido', () => {
@@ -55,18 +55,18 @@ describe('Boleto (dominio, T-15, T-17, T-20 RF-11, RF-17, RF-22)', () => {
     boleto.emitir('TSB-ABCD1234-EFGH5678');
     boleto.validarQR('TSB-ABCD1234-EFGH5678', 'conductor-1', 'viaje-1');
 
-    expect(() =>
-      boleto.emitir('TSB-NUEVO123-EFGH5678'),
-    ).toThrow(ErrorDominioBoleto);
+    expect(() => boleto.emitir('TSB-NUEVO123-EFGH5678')).toThrow(
+      ErrorDominioBoleto,
+    );
   });
 
   it('rechaza emitir boleto cancelado', () => {
     const boleto = Boleto.crearReserva(datosBase);
     boleto.cancelar();
 
-    expect(() =>
-      boleto.emitir('TSB-ABCD1234-EFGH5678'),
-    ).toThrow(ErrorDominioBoleto);
+    expect(() => boleto.emitir('TSB-ABCD1234-EFGH5678')).toThrow(
+      ErrorDominioBoleto,
+    );
   });
 
   it('valida QR correctamente', () => {
@@ -124,19 +124,15 @@ describe('Boleto (dominio, T-15, T-17, T-20 RF-11, RF-17, RF-22)', () => {
     const boleto = Boleto.crearReserva(datosBase);
     boleto.cancelar();
 
-    expect(() =>
-      boleto.emitir('TSB-ABCD1234-EFGH5678'),
-    ).toThrow(ErrorDominioBoleto);
+    expect(() => boleto.emitir('TSB-ABCD1234-EFGH5678')).toThrow(
+      ErrorDominioBoleto,
+    );
   });
 
   it('rechaza código QR con formato inválido', () => {
     const boleto = Boleto.crearReserva(datosBase);
 
-    expect(() =>
-      boleto.emitir('QR-INVALIDO'),
-    ).toThrow(ErrorDominioBoleto);
-    expect(() =>
-      boleto.emitir('TSB-ABCD1234'),
-    ).toThrow(ErrorDominioBoleto);
+    expect(() => boleto.emitir('QR-INVALIDO')).toThrow(ErrorDominioBoleto);
+    expect(() => boleto.emitir('TSB-ABCD1234')).toThrow(ErrorDominioBoleto);
   });
 });

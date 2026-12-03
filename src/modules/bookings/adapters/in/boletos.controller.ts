@@ -34,11 +34,17 @@ import { ObtenerBoleto } from '../../application/obtener-boleto.use-case';
 import { ValidarQR } from '../../application/validar-qr.use-case';
 import { Boleto } from '../../domain/boleto.entity';
 import {
+  AsientoOcupado,
   BoletoNoEncontrado,
   BoletoQRInvalido,
   ViajeNoCoincide,
 } from '../../application/errores-aplicacion';
-import { BoletoResponseDto, CrearReservaDto, ListarBoletosQueryDto, ValidarQRDto } from './boletos.dto';
+import {
+  BoletoResponseDto,
+  CrearReservaDto,
+  ListarBoletosQueryDto,
+  ValidarQRDto,
+} from './boletos.dto';
 
 type ContextoRequest = Request & { contexto?: ContextoSeguridad };
 
@@ -69,7 +75,7 @@ function traducirError(error: unknown): never {
   if (error instanceof BoletoQRInvalido || error instanceof ViajeNoCoincide) {
     throw new BadRequestException(error.message);
   }
-  if (error.name === 'AsientoOcupado') {
+  if (error instanceof AsientoOcupado) {
     throw new ConflictException(error.message);
   }
   throw error;
@@ -89,16 +95,18 @@ export class BoletosController {
     private readonly crearReserva: CrearReserva,
     private readonly listarBoletos: ListarBoletos,
     private readonly obtenerBoleto: ObtenerBoleto,
-    private readonly validarQR: ValidarQR,
+    private readonly validarQrCaso: ValidarQR,
   ) {}
 
   @Post()
   @Roles('pasajero', 'administrador', 'superadministrador')
-  @ApiOperation({ summary: 'Reserva un asiento en un viaje (RF-15, RF-11)' })
+  @ApiOperation({ summary: 'Reserva un asiento en un viaje (RF-10, RF-11)' })
   @ApiCreatedResponse({ type: BoletoResponseDto })
   @ApiBadRequestResponse({ description: 'Datos de reserva inválidos' })
   @ApiConflictResponse({ description: 'El asiento ya está ocupado' })
-  @ApiForbiddenResponse({ description: 'Se requiere rol de pasajero o administrador' })
+  @ApiForbiddenResponse({
+    description: 'Se requiere rol de pasajero o administrador',
+  })
   async reservar(
     @Body() datos: CrearReservaDto,
     @Req() peticion: ContextoRequest,
@@ -120,7 +128,7 @@ export class BoletosController {
 
   @Get()
   @Roles('pasajero', 'conductor', 'administrador', 'superadministrador')
-  @ApiOperation({ summary: 'Lista los boletos de la compañía (RF-19)' })
+  @ApiOperation({ summary: 'Lista los boletos de la compañía (RF-15)' })
   @ApiOkResponse({ type: [BoletoResponseDto] })
   @ApiUnauthorizedResponse({ description: 'Token ausente o inválido' })
   @ApiForbiddenResponse({ description: 'Se requiere rol válido' })
@@ -128,20 +136,17 @@ export class BoletosController {
     @Query() consulta: ListarBoletosQueryDto,
     @Req() peticion: ContextoRequest,
   ): Promise<BoletoResponseDto[]> {
-    const lista = await this.listarBoletos.ejecutar(
-      contextoDe(peticion),
-      {
-        estado: consulta.estado,
-        pasajeroId: consulta.pasajeroId,
-        viajeId: consulta.viajeId,
-      },
-    );
+    const lista = await this.listarBoletos.ejecutar(contextoDe(peticion), {
+      estado: consulta.estado,
+      pasajeroId: consulta.pasajeroId,
+      viajeId: consulta.viajeId,
+    });
     return lista.map(aRespuesta);
   }
 
   @Get(':id')
   @Roles('pasajero', 'conductor', 'administrador', 'superadministrador')
-  @ApiOperation({ summary: 'Consulta un boleto por id (RF-19)' })
+  @ApiOperation({ summary: 'Consulta un boleto por id (RF-15)' })
   @ApiOkResponse({ type: BoletoResponseDto })
   @ApiNotFoundResponse({ description: 'Boleto no encontrado' })
   @ApiForbiddenResponse({ description: 'Se requiere rol válido' })
@@ -150,7 +155,9 @@ export class BoletosController {
     @Req() peticion: ContextoRequest,
   ): Promise<BoletoResponseDto> {
     try {
-      return aRespuesta(await this.obtenerBoleto.ejecutar(id, contextoDe(peticion)));
+      return aRespuesta(
+        await this.obtenerBoleto.ejecutar(id, contextoDe(peticion)),
+      );
     } catch (error) {
       return traducirError(error);
     }
@@ -158,17 +165,23 @@ export class BoletosController {
 
   @Post('validar-qr')
   @Roles('conductor', 'administrador', 'superadministrador')
-  @ApiOperation({ summary: 'Valida el código QR de un boleto por el conductor (RF-20, T-20)' })
+  @ApiOperation({
+    summary: 'Valida el código QR de un boleto por el conductor (T-20, RF-16)',
+  })
   @ApiOkResponse({ type: BoletoResponseDto })
-  @ApiBadRequestResponse({ description: 'Código QR inválido o boleto no emitido' })
+  @ApiBadRequestResponse({
+    description: 'Código QR inválido o boleto no emitido',
+  })
   @ApiNotFoundResponse({ description: 'Boleto no encontrado' })
-  @ApiForbiddenResponse({ description: 'Se requiere rol de conductor o administrador' })
+  @ApiForbiddenResponse({
+    description: 'Se requiere rol de conductor o administrador',
+  })
   async validarQR(
     @Body() datos: ValidarQRDto,
     @Req() peticion: ContextoRequest,
   ): Promise<BoletoResponseDto> {
     try {
-      const boleto = await this.validarQR.ejecutar(
+      const boleto = await this.validarQrCaso.ejecutar(
         {
           codigoQR: datos.codigoQR,
           conductorId: datos.conductorId,

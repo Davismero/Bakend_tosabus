@@ -1,4 +1,5 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
+import { Viaje } from '../domain/viaje.entity';
 import { ViajeRepository } from '../domain/viaje.repository';
 
 /** RF-34: lista los viajes de la compañía. */

@@ -47,8 +47,9 @@ describe('Buses HTTP (T-10, RF-32/RF-40)', () => {
         id: busBId,
         companyId: compB,
         placa: 'GBA-9999',
+        modelo: 'Mercedes-Benz OF 1721',
         capacidad: 40,
-        estado: 'activo',
+        activo: true,
       }),
     );
 
@@ -127,7 +128,9 @@ describe('Buses HTTP (T-10, RF-32/RF-40)', () => {
   });
 
   it('sin token devuelve 401 y un pasajero o conductor recibe 403 (RF-32)', async () => {
-    const sinToken = await request(aplicacion.getHttpServer()).get('/api/v1/buses');
+    const sinToken = await request(aplicacion.getHttpServer()).get(
+      '/api/v1/buses',
+    );
     expect(sinToken.status).toBe(401);
 
     const pasajero = await request(aplicacion.getHttpServer())
@@ -138,7 +141,11 @@ describe('Buses HTTP (T-10, RF-32/RF-40)', () => {
     const conductor = await request(aplicacion.getHttpServer())
       .post('/api/v1/buses')
       .set('Authorization', `Bearer ${token(compA, 'conductor')}`)
-      .send({ placa: 'PBA-1234', capacidad: 40 });
+      .send({
+        placa: 'PBA-1234',
+        modelo: 'Mercedes-Benz OF 1721',
+        capacidad: 40,
+      });
     expect(conductor.status).toBe(403);
   });
 
@@ -146,12 +153,17 @@ describe('Buses HTTP (T-10, RF-32/RF-40)', () => {
     const creado = await request(aplicacion.getHttpServer())
       .post('/api/v1/buses')
       .set('Authorization', `Bearer ${token(compA, 'administrador')}`)
-      .send({ placa: 'man-1020', capacidad: 42 });
+      .send({
+        placa: 'man-1020',
+        modelo: 'Mercedes-Benz OF 1721',
+        capacidad: 42,
+      });
 
     expect(creado.status).toBe(201);
     expect(creado.body).toEqual({
       id: '11111111-1111-4111-8111-111111111111',
       placa: 'MAN-1020',
+      modelo: 'Mercedes-Benz OF 1721',
       capacidad: 42,
       estado: 'activo',
       asignableAViaje: true,
@@ -160,13 +172,22 @@ describe('Buses HTTP (T-10, RF-32/RF-40)', () => {
     const duplicado = await request(aplicacion.getHttpServer())
       .post('/api/v1/buses')
       .set('Authorization', `Bearer ${token(compA, 'administrador')}`)
-      .send({ placa: 'MAN-1020', capacidad: 42 });
+      .send({
+        placa: 'MAN-1020',
+        modelo: 'Mercedes-Benz OF 1721',
+        capacidad: 42,
+      });
     expect(duplicado.status).toBe(409);
 
     const editado = await request(aplicacion.getHttpServer())
       .patch(`/api/v1/buses/${creado.body.id as string}`)
       .set('Authorization', `Bearer ${token(compA, 'administrador')}`)
-      .send({ placa: 'MAN-1021', capacidad: 46, estado: 'activo' });
+      .send({
+        placa: 'MAN-1021',
+        modelo: "MAN Lion's Coach",
+        capacidad: 46,
+        estado: 'activo',
+      });
     expect(editado.status).toBe(200);
     expect(editado.body.capacidad).toBe(46);
 

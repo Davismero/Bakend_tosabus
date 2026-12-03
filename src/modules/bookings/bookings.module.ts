@@ -15,7 +15,7 @@ import { PostgresBoletoRepository } from './infrastructure/postgres-boletos.repo
 import { BOLETO_REPOSITORY } from './infrastructure/tokens';
 
 /**
- * Módulo bookings (T-15, T-17, T-18, T-19, T-20, RF-11, RF-17, RF-22, RF-40).
+ * Módulo bookings (T-15, T-17, T-20, RF-10, RF-11, RF-13, RF-16, RF-22, RF-40).
  * Reutiliza `DatabasePort`, `CompanyContext`, `JwtAuthGuard` y `RolesGuard`
  * sin duplicarlos (RF-40).
  */

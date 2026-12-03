@@ -1,4 +1,4 @@
--- T-15, T-17, T-20: reservas y boletos con código QR (RF-11, RF-17, RF-22, RF-40).
+-- T-15, T-17, T-20: reservas y boletos con código QR (RF-10, RF-11, RF-13, RF-16, RF-22, RF-40).
 -- Se ejecuta después de 008_viajes.sql. Idempotente.
 -- El contexto de compañía se fija por transacción con set_config('app.company_id', ..., true).
 
@@ -29,9 +29,9 @@ COMMENT ON COLUMN boletos.numero_asiento IS
 COMMENT ON COLUMN boletos.estado IS
   'Estado del boleto: reservado, pagado, emitido, usado, cancelado.';
 COMMENT ON COLUMN boletos.codigo_qr IS
-  'Código QR del boleto (RF-17, RF-22: solo referencia, nunca datos de tarjeta).';
+  'Código QR del boleto (RF-13, RF-22: solo referencia, nunca datos de tarjeta).';
 COMMENT ON COLUMN boletos.fecha_uso IS
-  'Fecha y hora en que el conductor validó el boleto (RF-20).';
+  'Fecha y hora en que el conductor validó el boleto (RF-16).';
 
 CREATE INDEX IF NOT EXISTS boletos_company_id_idx ON boletos (company_id);
 CREATE INDEX IF NOT EXISTS boletos_company_estado_idx ON boletos (company_id, estado);

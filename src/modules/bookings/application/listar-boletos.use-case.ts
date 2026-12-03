@@ -1,4 +1,5 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
+import { Boleto } from '../domain/boleto.entity';
 import { BoletoRepository } from '../domain/boleto.repository';
 
 /** RF-19: lista los boletos de la compañía. */

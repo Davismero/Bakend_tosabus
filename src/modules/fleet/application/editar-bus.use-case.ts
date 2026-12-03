@@ -1,5 +1,5 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
-import { Bus, DatosBus } from '../domain/bus.entity';
+import { Bus, DatosBus, EstadoBus } from '../domain/bus.entity';
 import { BusRepository } from '../domain/bus.repository';
 import { BusNoEncontrado, PlacaBusDuplicada } from './errores-aplicacion';
 
@@ -9,7 +9,7 @@ export class EditarBus {
 
   async ejecutar(
     id: string,
-    datos: DatosBus,
+    datos: DatosBus & { estado?: EstadoBus },
     contexto: ContextoSeguridad,
   ): Promise<Bus> {
     const bus = await this.repositorio.buscarPorId(contexto.companyId, id);
@@ -17,6 +17,11 @@ export class EditarBus {
       throw new BusNoEncontrado();
     }
     bus.editar(datos);
+    if (datos.estado === 'activo') {
+      bus.activar();
+    } else if (datos.estado === 'inactivo') {
+      bus.desactivar();
+    }
     const duplicada = await this.repositorio.existePlaca(
       contexto.companyId,
       bus.numeroPlaca,
