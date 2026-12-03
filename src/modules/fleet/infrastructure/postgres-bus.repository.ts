@@ -1,6 +1,5 @@
 import { DatabasePort } from '../../companies/infrastructure/database';
 import {
-  BusConViajeCruzado,
   PlacaBusDuplicada,
 } from '../application/errores-aplicacion';
 import { Bus } from '../domain/bus.entity';

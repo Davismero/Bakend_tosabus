@@ -1,3 +1,5 @@
+import { ErrorDominioBus } from './errores-dominio';
+
 /** Datos para dar de alta o editar un bus (RF-32). */
 export interface DatosBus {
   placa: string;
@@ -5,7 +7,7 @@ export interface DatosBus {
   capacidad: number;
 }
 
-const PATRON_PLACA = /^[A-Z0-9\-]{3,10}$/;
+const PATRON_PLACA = /^[A-Z0-9-]{3,10}$/;
 
 function validarPlaca(placa: string): string {
   if (typeof placa !== 'string' || placa.trim().length === 0) {
