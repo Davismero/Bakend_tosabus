@@ -130,7 +130,7 @@ export class PostgresBusRepository implements BusRepository {
                 modelo = $4,
                 capacidad = $5,
                 activo = $6,
-                updated_at = now()
+                actualizado_en = now()
           WHERE company_id = $1 AND id = $2
           RETURNING ${COLUMNAS_BUS}`,
         [

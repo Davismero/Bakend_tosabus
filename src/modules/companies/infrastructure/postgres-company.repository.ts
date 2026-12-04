@@ -15,7 +15,7 @@ interface FilaCompania {
   administrador_id: string;
   activa: boolean;
   configuracion: ConfiguracionCompania;
-  created_at: Date;
+  creado_en: Date;
 }
 
 function aDominio(fila: FilaCompania): Compania {
@@ -26,7 +26,7 @@ function aDominio(fila: FilaCompania): Compania {
     administradorId: fila.administrador_id,
     activa: fila.activa,
     configuracion: fila.configuracion,
-    creadaEn: fila.created_at,
+    creadaEn: fila.creado_en,
   });
 }
 
@@ -51,7 +51,7 @@ export class PostgresCompanyRepository implements CompanyRepository {
     const filas = await this.baseDeDatos.sinContexto<FilaCompania>(
       `INSERT INTO companias (id, nombre, slug, administrador_id, activa, configuracion)
        VALUES ($1, $2, $3, $4, $5, $6::jsonb)
-       RETURNING id, nombre, slug, administrador_id, activa, configuracion, created_at`,
+       RETURNING id, nombre, slug, administrador_id, activa, configuracion, creado_en`,
       [
         compania.id,
         compania.nombre,
@@ -65,7 +65,7 @@ export class PostgresCompanyRepository implements CompanyRepository {
   }
 
   async obtenerPorId(id: string): Promise<Compania | null> {
-    const sql = `SELECT id, nombre, slug, administrador_id, activa, configuracion, created_at
+    const sql = `SELECT id, nombre, slug, administrador_id, activa, configuracion, creado_en
                  FROM companias WHERE id = $1`;
     const filas = this.esSuperadmin
       ? await this.baseDeDatos.sinContexto<FilaCompania>(sql, [id])
@@ -83,7 +83,7 @@ export class PostgresCompanyRepository implements CompanyRepository {
     }
     const filas = await this.baseDeDatos.sinContexto<FilaCompania>(
       `UPDATE companias SET activa = false WHERE id = $1
-       RETURNING id, nombre, slug, administrador_id, activa, configuracion, created_at`,
+       RETURNING id, nombre, slug, administrador_id, activa, configuracion, creado_en`,
       [id],
     );
     return filas.length > 0 ? aDominio(filas[0]) : null;
@@ -95,7 +95,7 @@ export class PostgresCompanyRepository implements CompanyRepository {
   ): Promise<Compania | null> {
     validarConfiguracion(configuracion);
     const sql = `UPDATE companias SET configuracion = $2::jsonb WHERE id = $1
-                 RETURNING id, nombre, slug, administrador_id, activa, configuracion, created_at`;
+                 RETURNING id, nombre, slug, administrador_id, activa, configuracion, creado_en`;
     const parametros = [id, JSON.stringify(configuracion)];
     const filas = this.esSuperadmin
       ? await this.baseDeDatos.sinContexto<FilaCompania>(sql, parametros)

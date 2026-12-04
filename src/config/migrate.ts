@@ -124,6 +124,66 @@ const MIGRACIONES = [
     ),
     descripcion: 'expiración de reservas sin pago (T-16, RF-12)',
   },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'trips',
+      'infrastructure',
+      'migrations',
+      '011_viajes_asignaciones_horario.sql',
+    ),
+    descripcion: 'fuente de verdad en asignaciones_conductor y viajes.horario_id',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'companies',
+      'infrastructure',
+      'migrations',
+      '012_integridad_compania_fk_compuestas.sql',
+    ),
+    descripcion: 'integridad entre compañías mediante FK compuestas (RF-40)',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'bookings',
+      'infrastructure',
+      'migrations',
+      '013_boletos_tramo_precio.sql',
+    ),
+    descripcion: 'tramo y precio congelado en boletos con backfill',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'fleet',
+      'infrastructure',
+      'migrations',
+      '014_turnos_sin_cruces_gist.sql',
+    ),
+    descripcion: 'turnos sin cruces horarios con btree_gist y EXCLUDE',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'companies',
+      'infrastructure',
+      'migrations',
+      '015_consistencia_nombres_timestamps.sql',
+    ),
+    descripcion: 'consistencia de creado_en/actualizado_en y triggers',
+  },
 ] as const;
 
 /** Aplica todas las migraciones SQL. La URL se lee del entorno, nunca del repo. */
