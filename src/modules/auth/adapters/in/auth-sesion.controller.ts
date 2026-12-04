@@ -1,9 +1,11 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Req,
   UnauthorizedException,
@@ -26,12 +28,22 @@ import {
   TokenInvalido,
 } from '../../application/errores-aplicacion';
 import { IniciarSesion } from '../../application/iniciar-sesion.use-case';
-import { RenovarToken } from '../../application/renovar-token.use-case';
+import { EditarPerfil, ObtenerPerfil } from '../../application/perfil.use-cases';
 import {
+  RestablecerContrasena,
+  SolicitarRecuperacionContrasena,
+} from '../../application/recuperar-contrasena.use-case';
+import { RenovarToken } from '../../application/renovar-token.use-case';
+import { ErrorDominioUsuario } from '../../domain/usuario.entity';
+import {
+  EditarPerfilDto,
   IniciarSesionDto,
   LogoutDto,
+  PerfilResponseDto,
   RefreshTokenDto,
+  RestablecerContrasenaDto,
   SesionResponseDto,
+  SolicitarRecuperacionDto,
 } from './dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { Roles, RolesGuard } from './roles.guard';
@@ -49,6 +61,10 @@ export class AuthSesionController {
     private readonly iniciarSesion: IniciarSesion,
     private readonly renovarToken: RenovarToken,
     private readonly cerrarSesion: CerrarSesion,
+    private readonly solicitarRecuperacion: SolicitarRecuperacionContrasena,
+    private readonly restablecerContrasena: RestablecerContrasena,
+    private readonly obtenerPerfil: ObtenerPerfil,
+    private readonly editarPerfil: EditarPerfil,
     private readonly contexto: RegistroContexto,
   ) {}
 
@@ -144,7 +160,120 @@ export class AuthSesionController {
     return { companyId: contexto.companyId, rol: contexto.rol };
   }
 
+  @Post('recuperar-contrasena')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Solicita recuperación de contraseña por correo (T-39, RF-03, RF-40)',
+  })
+  @ApiOkResponse({ description: 'Solicitud procesada' })
+  async recuperar(
+    @Body() datos: SolicitarRecuperacionDto,
+  ): Promise<{ mensaje: string; tokenPruebas?: string }> {
+    const companyId = this.contexto.obtenerPublico().companyId;
+    return this.solicitarRecuperacion.ejecutar({
+      correo: datos.correo,
+      companyId,
+    });
+  }
+
+  @Post('restablecer-contrasena')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Restablece la contraseña usando el token de recuperación (T-39, RF-03)',
+  })
+  @ApiOkResponse({ description: 'Contraseña actualizada correctamente' })
+  @ApiUnauthorizedResponse({ description: 'Token inválido o expirado' })
+  async restablecer(
+    @Body() datos: RestablecerContrasenaDto,
+  ): Promise<{ mensaje: string }> {
+    const companyId = this.contexto.obtenerPublico().companyId;
+    try {
+      await this.restablecerContrasena.ejecutar({
+        token: datos.token,
+        nuevaContrasena: datos.nuevaContrasena,
+        companyId,
+      });
+      return { mensaje: 'Contraseña restablecida correctamente' };
+    } catch (error) {
+      this.lanzarHttp(error);
+      throw error;
+    }
+  }
+
+  @Get('perfil')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('pasajero', 'conductor', 'administrador', 'superadministrador')
+  @ApiOperation({ summary: 'Obtiene el perfil del usuario autenticado (T-40, RF-04)' })
+  @ApiOkResponse({ type: PerfilResponseDto })
+  async perfil(
+    @Req() peticion: Request,
+  ): Promise<PerfilResponseDto> {
+    const req = peticion as Request & {
+      contexto?: ContextoSeguridad;
+      usuarioId?: string;
+    };
+    if (!req.contexto || !req.usuarioId) {
+      throw new UnauthorizedException('No hay contexto de seguridad');
+    }
+    const usuario = await this.obtenerPerfil.ejecutar({
+      usuarioId: req.usuarioId,
+      companyId: req.contexto.companyId,
+    });
+    return {
+      id: usuario.id,
+      correo: usuario.correo,
+      rol: usuario.rol,
+      companyId: usuario.companyId,
+      nombre: usuario.nombreUsuario,
+      telefono: usuario.telefonoUsuario,
+    };
+  }
+
+  @Patch('perfil')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('pasajero', 'conductor', 'administrador', 'superadministrador')
+  @ApiOperation({ summary: 'Edita nombre y teléfono del perfil propio (T-40, RF-04)' })
+  @ApiOkResponse({ type: PerfilResponseDto })
+  async actualizarPerfil(
+    @Body() datos: EditarPerfilDto,
+    @Req() peticion: Request,
+  ): Promise<PerfilResponseDto> {
+    const req = peticion as Request & {
+      contexto?: ContextoSeguridad;
+      usuarioId?: string;
+    };
+    if (!req.contexto || !req.usuarioId) {
+      throw new UnauthorizedException('No hay contexto de seguridad');
+    }
+    try {
+      const usuario = await this.editarPerfil.ejecutar({
+        usuarioId: req.usuarioId,
+        companyId: req.contexto.companyId,
+        nombre: datos.nombre,
+        telefono: datos.telefono,
+      });
+      return {
+        id: usuario.id,
+        correo: usuario.correo,
+        rol: usuario.rol,
+        companyId: usuario.companyId,
+        nombre: usuario.nombreUsuario,
+        telefono: usuario.telefonoUsuario,
+      };
+    } catch (error) {
+      this.lanzarHttp(error);
+      throw error;
+    }
+  }
+
   private lanzarHttp(error: unknown): never {
+    if (error instanceof ErrorDominioUsuario) {
+      throw new BadRequestException(error.message);
+    }
     if (
       error instanceof CredencialesInvalidas ||
       error instanceof TokenInvalido ||

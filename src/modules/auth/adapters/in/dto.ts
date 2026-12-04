@@ -116,3 +116,54 @@ export class UsuarioResponseDto {
   @ApiProperty()
   creadaEn!: Date;
 }
+
+export class SolicitarRecuperacionDto {
+  @ApiProperty({ example: 'pasajero@tosabus.demo' })
+  @IsEmail({}, { message: 'El correo electrónico no es válido' })
+  correo!: string;
+}
+
+export class RestablecerContrasenaDto {
+  @ApiProperty({ example: 'token-recuperacion-demo' })
+  @IsString()
+  @IsNotEmpty({ message: 'El token de recuperación es obligatorio' })
+  token!: string;
+
+  @ApiProperty({ example: 'NuevaClaveSegura123', minLength: 8 })
+  @IsString()
+  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
+  nuevaContrasena!: string;
+}
+
+export class EditarPerfilDto {
+  @ApiProperty({ required: false, example: 'María José Gómez' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: 'El nombre no puede estar vacío' })
+  nombre?: string;
+
+  @ApiProperty({ required: false, example: '0991234567' })
+  @IsOptional()
+  @IsString()
+  telefono?: string;
+}
+
+export class PerfilResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  correo!: string;
+
+  @ApiProperty()
+  rol!: string;
+
+  @ApiProperty()
+  companyId!: string;
+
+  @ApiProperty({ required: false })
+  nombre?: string;
+
+  @ApiProperty({ required: false })
+  telefono?: string;
+}

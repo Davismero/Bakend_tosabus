@@ -29,7 +29,7 @@ export class JwtAuthGuard implements CanActivate {
   async canActivate(contexto: ExecutionContext): Promise<boolean> {
     const peticion = contexto
       .switchToHttp()
-      .getRequest<Request & { contexto?: ContextoSeguridad }>();
+      .getRequest<Request & { contexto?: ContextoSeguridad; usuarioId?: string }>();
 
     // CompanyContext ya verifica firma y expiración y lanza 401 si hace falta.
     const seguridad = this.companyContext.obtener(peticion);
@@ -62,6 +62,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     peticion.contexto = seguridad;
+    peticion.usuarioId = sesion.usuarioId;
     return true;
   }
 }
