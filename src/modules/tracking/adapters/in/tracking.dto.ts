@@ -74,3 +74,37 @@ export class UbicacionResponseDto {
   @ApiProperty({ type: String })
   registradoEn!: Date;
 }
+
+export class EstimarLlegadaQueryDto {
+  @ApiProperty({
+    example: '33333333-3333-4333-8333-333333333103',
+    description: 'ID de la parada elegida (RF-26)',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @IsUUID('4')
+  paradaId!: string;
+}
+
+export class EstimacionLlegadaResponseDto {
+  @ApiProperty()
+  viajeId!: string;
+
+  @ApiProperty()
+  paradaId!: string;
+
+  @ApiProperty()
+  nombreParada!: string;
+
+  @ApiProperty()
+  distanciaKm!: number;
+
+  @ApiProperty()
+  minutosEstimados!: number;
+
+  @ApiProperty({ type: String })
+  llegadaEstimada!: Date;
+
+  @ApiProperty({ type: String })
+  actualizadoEn!: Date;
+}
