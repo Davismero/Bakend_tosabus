@@ -169,7 +169,7 @@ export class PostgresConductorRepository implements ConductorRepository {
                 telefono = $5,
                 usuario_id = $6,
                 activo = $7,
-                updated_at = now()
+                actualizado_en = now()
           WHERE company_id = $1 AND id = $2
           RETURNING ${COLUMNAS_CONDUCTOR}`,
         [

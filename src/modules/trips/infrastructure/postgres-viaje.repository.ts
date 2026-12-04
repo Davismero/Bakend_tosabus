@@ -245,7 +245,7 @@ export class PostgresViajeRepository implements ViajeRepository {
                 precio = $8,
                 moneda = $9,
                 estado = $10,
-                updated_at = now()
+                actualizado_en = now()
           WHERE company_id = $1 AND id = $2
           RETURNING ${COLUMNAS_VIAJE}`,
         [
