@@ -2,7 +2,7 @@ import { ContextoSeguridad } from '../../companies/application/contexto-segurida
 import { Boleto } from '../domain/boleto.entity';
 import { BoletoRepository } from '../domain/boleto.repository';
 
-/** RF-19: lista los boletos de la compañía. */
+/** T-19, RF-15: lista los boletos e historial de la compañía. */
 export class ListarBoletos {
   constructor(private readonly repositorio: BoletoRepository) {}
 
