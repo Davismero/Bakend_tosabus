@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Boleto } from '../../bookings/domain/boleto.entity';
 import { BoletoRepository } from '../../bookings/domain/boleto.repository';
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
+import { EnviarNotificacion } from '../../notifications/application/enviar-notificacion.use-case';
 import { Pago } from '../domain/pago.entity';
 import { PagoRepository } from '../domain/pago.repository';
 import { PasarelaPagosPort } from '../domain/pasarela-pagos.port';
@@ -38,6 +39,7 @@ export class ConfirmarPago {
     private readonly boletos: BoletoRepository,
     private readonly pasarela: PasarelaPagosPort,
     private readonly generarCodigoQr: () => string = generarCodigoQrPorDefecto,
+    private readonly enviarNotificacion?: EnviarNotificacion,
   ) {}
 
   async ejecutar(
@@ -92,6 +94,19 @@ export class ConfirmarPago {
 
     boleto.emitir(this.generarCodigoQr());
     const boletoActualizado = (await this.boletos.actualizar(boleto)) ?? boleto;
+
+    await this.enviarNotificacion
+      ?.ejecutar(
+        {
+          usuarioId: pagoActualizado.pasajeroId,
+          tipo: 'pago_confirmado',
+          titulo: 'Pago confirmado',
+          cuerpo: `Tu pago de ${pagoActualizado.monto.toFixed(2)} ${pagoActualizado.moneda} fue aprobado. Tu boleto QR está listo.`,
+          referenciaId: boletoActualizado.id,
+        },
+        contexto,
+      )
+      .catch(() => undefined);
 
     return {
       pago: pagoActualizado,

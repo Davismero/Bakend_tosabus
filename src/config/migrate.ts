@@ -208,6 +208,18 @@ const MIGRACIONES = [
     ),
     descripcion: 'pagos sin datos de tarjeta con RLS e idempotencia (T-28, RF-17, RF-22)',
   },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'notifications',
+      'infrastructure',
+      'migrations',
+      '018_notificaciones.sql',
+    ),
+    descripcion: 'notificaciones push y tokens FCM con RLS (T-34, RF-29, RF-40)',
+  },
 ] as const;
 
 /** Aplica todas las migraciones SQL. La URL se lee del entorno, nunca del repo. */

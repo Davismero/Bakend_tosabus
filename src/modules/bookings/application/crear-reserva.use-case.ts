@@ -1,4 +1,5 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
+import { EnviarNotificacion } from '../../notifications/application/enviar-notificacion.use-case';
 import { Boleto } from '../domain/boleto.entity';
 import { BoletoRepository } from '../domain/boleto.repository';
 import { AsientoOcupado } from './errores-aplicacion';
@@ -25,6 +26,7 @@ export class CrearReserva {
     private readonly expirarReservas?: ExpirarReservas,
     private readonly minutosExpiracion: number = ttlReservaMinutos(),
     private readonly ahora: () => Date = () => new Date(),
+    private readonly enviarNotificacion?: EnviarNotificacion,
   ) {}
 
   async ejecutar(
@@ -60,6 +62,19 @@ export class CrearReserva {
       throw new AsientoOcupado();
     }
 
-    return this.repositorio.guardar(boleto);
+    const guardado = await this.repositorio.guardar(boleto);
+    await this.enviarNotificacion
+      ?.ejecutar(
+        {
+          usuarioId: guardado.pasajeroId,
+          tipo: 'reserva_creada',
+          titulo: 'Reserva creada',
+          cuerpo: `Tu asiento N° ${guardado.getNumeroAsiento} fue reservado. Completa el pago antes de que expire.`,
+          referenciaId: guardado.id,
+        },
+        contexto,
+      )
+      .catch(() => undefined);
+    return guardado;
   }
 }
