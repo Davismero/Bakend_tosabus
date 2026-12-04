@@ -74,6 +74,10 @@ export class ConfirmarPago {
     });
 
     if (!verificacion.aprobado) {
+      pago.marcarRechazado(
+        verificacion.motivo ?? 'La pasarela rechazó el pago',
+      );
+      await this.pagos.actualizar(pago);
       throw new ConfirmacionPasarelaInvalida(verificacion.motivo);
     }
 

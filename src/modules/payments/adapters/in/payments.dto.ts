@@ -137,3 +137,51 @@ export class PagoConfirmadoResponseDto {
   @ApiProperty()
   idempotente!: boolean;
 }
+
+export class RegistrarFalloPagoDto {
+  @ApiPropertyOptional({
+    example: '55555555-5555-4555-8555-555555555501',
+    description: 'ID del intento de pago (opcional si se envía referenciaExterna)',
+  })
+  @IsOptional()
+  @IsString()
+  @IsUUID('4')
+  pagoId?: string;
+
+  @ApiPropertyOptional({
+    example: 'TSB-TEST-ABCDEF123456',
+    description: 'Referencia externa entregada por la pasarela',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  referenciaExterna?: string;
+
+  @ApiPropertyOptional({
+    example: 'Fondos insuficientes',
+    description: 'Motivo legible del rechazo o fallo',
+  })
+  @IsOptional()
+  @IsString()
+  motivo?: string;
+}
+
+export class PagoRechazadoResponseDto {
+  @ApiProperty()
+  pagoId!: string;
+
+  @ApiProperty()
+  boletoId!: string;
+
+  @ApiProperty()
+  estadoPago!: string;
+
+  @ApiProperty()
+  estadoBoleto!: string;
+
+  @ApiProperty()
+  motivo!: string;
+
+  @ApiProperty()
+  puedeReintentar!: boolean;
+}
