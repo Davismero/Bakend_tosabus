@@ -141,6 +141,9 @@ describe('IniciarPago (T-28, RF-17, RF-22, RF-40)', () => {
       verificarConfirmacion(solicitud) {
         return base.verificarConfirmacion(solicitud);
       },
+      reembolsarPago(solicitud) {
+        return base.reembolsarPago(solicitud);
+      },
     };
     const caso = new IniciarPago(
       crearPagoRepoMemoria(),

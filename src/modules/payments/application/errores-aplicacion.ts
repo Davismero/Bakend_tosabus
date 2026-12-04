@@ -32,3 +32,19 @@ export class ConfirmacionPasarelaInvalida extends Error {
     this.name = 'ConfirmacionPasarelaInvalida';
   }
 }
+
+export class ComprobanteNoDisponible extends Error {
+  constructor(
+    mensaje = 'El comprobante solo está disponible para pagos aprobados o reembolsados',
+  ) {
+    super(mensaje);
+    this.name = 'ComprobanteNoDisponible';
+  }
+}
+
+export class ReembolsoNoPermitido extends Error {
+  constructor(mensaje = 'No se puede reembolsar este pago') {
+    super(mensaje);
+    this.name = 'ReembolsoNoPermitido';
+  }
+}

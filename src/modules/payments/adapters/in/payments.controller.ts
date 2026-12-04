@@ -4,7 +4,10 @@ import {
   ConflictException,
   Controller,
   ForbiddenException,
+  Get,
   NotFoundException,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   UseGuards,
@@ -16,6 +19,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -23,23 +27,30 @@ import { Request } from 'express';
 import { JwtAuthGuard } from '../../../auth/adapters/in/jwt-auth.guard';
 import { Roles, RolesGuard } from '../../../auth/adapters/in/roles.guard';
 import { ContextoSeguridad } from '../../../companies/application/contexto-seguridad';
+import { AnularOReembolsarPago } from '../../application/anular-reembolsar-pago.use-case';
 import { ConfirmarPago } from '../../application/confirmar-pago.use-case';
 import {
   AccesoPagoDenegado,
   BoletoNoPagable,
   BoletoPagoNoEncontrado,
+  ComprobanteNoDisponible,
   ConfirmacionPasarelaInvalida,
   PagoNoEncontrado,
+  ReembolsoNoPermitido,
 } from '../../application/errores-aplicacion';
 import { IniciarPago } from '../../application/iniciar-pago.use-case';
+import { ObtenerComprobantePago } from '../../application/obtener-comprobante-pago.use-case';
 import { RegistrarFalloPago } from '../../application/registrar-fallo-pago.use-case';
 import { ErrorDominioPago } from '../../domain/errores-dominio';
 import {
+  ComprobantePagoResponseDto,
   ConfirmarPagoDto,
   IniciarPagoDto,
   PagoConfirmadoResponseDto,
   PagoIniciadoResponseDto,
   PagoRechazadoResponseDto,
+  PagoReembolsadoResponseDto,
+  ReembolsarPagoDto,
   RegistrarFalloPagoDto,
 } from './payments.dto';
 
@@ -62,7 +73,11 @@ function traducirError(error: unknown): never {
   ) {
     throw new NotFoundException(error.message);
   }
-  if (error instanceof BoletoNoPagable) {
+  if (
+    error instanceof BoletoNoPagable ||
+    error instanceof ComprobanteNoDisponible ||
+    error instanceof ReembolsoNoPermitido
+  ) {
     throw new ConflictException(error.message);
   }
   if (
@@ -86,6 +101,8 @@ export class PaymentsController {
     private readonly iniciarPago: IniciarPago,
     private readonly confirmarPago: ConfirmarPago,
     private readonly registrarFalloPago: RegistrarFalloPago,
+    private readonly obtenerComprobantePago: ObtenerComprobantePago,
+    private readonly anularOReembolsarPago: AnularOReembolsarPago,
   ) {}
 
   @Post('iniciar')
@@ -202,6 +219,66 @@ export class PaymentsController {
         estadoBoleto: resultado.boleto.getEstado,
         motivo: resultado.motivo,
         puedeReintentar: resultado.puedeReintentar,
+      };
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
+  @Get(':pagoId/comprobante')
+  @Roles('pasajero', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Genera el comprobante de un pago aprobado o reembolsado sin datos de tarjeta (T-31, RF-20, RF-22)',
+  })
+  @ApiOkResponse({ type: ComprobantePagoResponseDto })
+  @ApiNotFoundResponse({ description: 'Pago o boleto no encontrado' })
+  @ApiConflictResponse({
+    description: 'El pago aún no está aprobado para emitir comprobante',
+  })
+  async comprobante(
+    @Param('pagoId', new ParseUUIDPipe({ version: '4' })) pagoId: string,
+    @Req() peticion: ContextoRequest,
+  ): Promise<ComprobantePagoResponseDto> {
+    try {
+      return await this.obtenerComprobantePago.ejecutar(
+        pagoId,
+        contextoDe(peticion),
+      );
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
+  @Post(':pagoId/reembolsar')
+  @Roles('administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Anula un pago pendiente o reembolsa un pago aprobado liberando el asiento (T-32, RF-21)',
+  })
+  @ApiCreatedResponse({ type: PagoReembolsadoResponseDto })
+  @ApiNotFoundResponse({ description: 'Pago o boleto no encontrado' })
+  @ApiConflictResponse({
+    description: 'El estado del pago o del boleto no permite reembolso',
+  })
+  async reembolsar(
+    @Param('pagoId', new ParseUUIDPipe({ version: '4' })) pagoId: string,
+    @Body() datos: ReembolsarPagoDto,
+    @Req() peticion: ContextoRequest,
+  ): Promise<PagoReembolsadoResponseDto> {
+    try {
+      const resultado = await this.anularOReembolsarPago.ejecutar(
+        { pagoId, motivo: datos.motivo },
+        contextoDe(peticion),
+      );
+      return {
+        pagoId: resultado.pago.id,
+        boletoId: resultado.boleto.id,
+        estadoPago: resultado.pago.estadoActual,
+        estadoBoleto: resultado.boleto.getEstado,
+        referenciaExterna: resultado.pago.referenciaPasarela,
+        motivo: resultado.pago.motivoRechazo,
+        idempotente: resultado.idempotente,
       };
     } catch (error) {
       return traducirError(error);

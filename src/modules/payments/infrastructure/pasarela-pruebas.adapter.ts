@@ -3,8 +3,10 @@ import {
   PasarelaPagosPort,
   RespuestaConfirmacionPasarela,
   RespuestaInicioPasarela,
+  RespuestaReembolsoPasarela,
   SolicitudConfirmacionPasarela,
   SolicitudPagoPasarela,
+  SolicitudReembolsoPasarela,
 } from '../domain/pasarela-pagos.port';
 
 /**
@@ -51,6 +53,16 @@ export class PasarelaPruebasAdapter implements PasarelaPagosPort {
     return {
       aprobado: true,
       referenciaExterna: solicitud.referenciaExterna,
+    };
+  }
+
+  async reembolsarPago(
+    _solicitud: SolicitudReembolsoPasarela,
+  ): Promise<RespuestaReembolsoPasarela> {
+    const sufijo = randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
+    return {
+      reembolsado: true,
+      referenciaReembolso: `TSB-REF-${sufijo}`,
     };
   }
 }

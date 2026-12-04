@@ -172,4 +172,48 @@ export class Pago {
     );
     this.actualizadoEn = ahora;
   }
+
+  /** Anula un intento de pago pendiente (T-32, RF-21). */
+  marcarAnulado(motivo = 'Pago anulado', ahora: Date = new Date()): void {
+    if (this.estado === 'anulado') {
+      return;
+    }
+    if (this.estado !== 'pendiente') {
+      throw new ErrorDominioPago(
+        `No se puede anular un pago en estado ${this.estado}`,
+      );
+    }
+    this.estado = 'anulado';
+    this.motivoFallo = textoObligatorio(
+      motivo,
+      'El motivo de anulación es obligatorio',
+    );
+    this.actualizadoEn = ahora;
+  }
+
+  /** Marca como reembolsado un pago previamente aprobado (T-32, RF-21). */
+  marcarReembolsado(
+    referenciaReembolso: string,
+    motivo: string,
+    ahora: Date = new Date(),
+  ): void {
+    if (this.estado === 'reembolsado') {
+      return;
+    }
+    if (this.estado !== 'aprobado') {
+      throw new ErrorDominioPago(
+        `Solo se puede reembolsar un pago aprobado (estado actual: ${this.estado})`,
+      );
+    }
+    this.referenciaExterna = textoObligatorio(
+      referenciaReembolso,
+      'La referencia de reembolso es obligatoria',
+    );
+    this.estado = 'reembolsado';
+    this.motivoFallo = textoObligatorio(
+      motivo,
+      'El motivo de reembolso es obligatorio',
+    );
+    this.actualizadoEn = ahora;
+  }
 }
