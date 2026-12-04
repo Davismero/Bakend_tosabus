@@ -196,6 +196,18 @@ const MIGRACIONES = [
     ),
     descripcion: 'ubicaciones GPS del conductor con consentimiento y RLS (T-23, RF-24, RF-28)',
   },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'payments',
+      'infrastructure',
+      'migrations',
+      '017_pagos.sql',
+    ),
+    descripcion: 'pagos sin datos de tarjeta con RLS e idempotencia (T-28, RF-17, RF-22)',
+  },
 ] as const;
 
 /** Aplica todas las migraciones SQL. La URL se lee del entorno, nunca del repo. */
