@@ -108,3 +108,38 @@ export class EstimacionLlegadaResponseDto {
   @ApiProperty({ type: String })
   actualizadoEn!: Date;
 }
+
+export class ElementoFlotaEnVivoResponseDto {
+  @ApiProperty()
+  viajeId!: string;
+
+  @ApiProperty()
+  rutaId!: string;
+
+  @ApiProperty()
+  nombreRuta!: string;
+
+  @ApiProperty()
+  busId!: string;
+
+  @ApiProperty()
+  conductorId!: string;
+
+  @ApiProperty({ type: String })
+  fechaHoraSalida!: Date;
+
+  @ApiProperty({ type: String })
+  fechaHoraLlegada!: Date;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  latitud!: number | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  longitud!: number | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  velocidadKmh!: number | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  registradoEn!: Date | null;
+}

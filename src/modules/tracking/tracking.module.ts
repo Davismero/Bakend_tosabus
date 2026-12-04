@@ -14,6 +14,7 @@ import { TripsModule } from '../trips/trips.module';
 import { TrackingController } from './adapters/in/tracking.controller';
 import { TrackingGateway } from './adapters/in/tracking.gateway';
 import { EstimarLlegadaParada } from './application/estimar-llegada.use-case';
+import { ObtenerFlotaEnVivo } from './application/obtener-flota-en-vivo.use-case';
 import { ObtenerUbicacionActual } from './application/obtener-ubicacion-actual.use-case';
 import { RegistrarUbicacion } from './application/registrar-ubicacion.use-case';
 import { UbicacionBroadcaster } from './application/ubicacion-broadcaster';
@@ -70,6 +71,16 @@ import {
         rutas: RouteRepository,
       ): EstimarLlegadaParada =>
         new EstimarLlegadaParada(ubicaciones, viajes, rutas),
+    },
+    {
+      provide: ObtenerFlotaEnVivo,
+      inject: [UBICACION_REPOSITORY, VIAJE_REPOSITORY, ROUTE_REPOSITORY],
+      useFactory: (
+        ubicaciones: UbicacionRepository,
+        viajes: ViajeRepository,
+        rutas: RouteRepository,
+      ): ObtenerFlotaEnVivo =>
+        new ObtenerFlotaEnVivo(ubicaciones, viajes, rutas),
     },
   ],
   exports: [

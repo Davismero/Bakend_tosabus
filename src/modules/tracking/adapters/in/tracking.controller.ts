@@ -34,10 +34,12 @@ import {
   ViajeTrackingNoEncontrado,
 } from '../../application/errores-aplicacion';
 import { EstimarLlegadaParada } from '../../application/estimar-llegada.use-case';
+import { ObtenerFlotaEnVivo } from '../../application/obtener-flota-en-vivo.use-case';
 import { ObtenerUbicacionActual } from '../../application/obtener-ubicacion-actual.use-case';
 import { RegistrarUbicacion } from '../../application/registrar-ubicacion.use-case';
 import { ErrorDominioUbicacion, Ubicacion } from '../../domain/ubicacion.entity';
 import {
+  ElementoFlotaEnVivoResponseDto,
   EstimacionLlegadaResponseDto,
   EstimarLlegadaQueryDto,
   RegistrarUbicacionDto,
@@ -98,7 +100,21 @@ export class TrackingController {
     private readonly registrarUbicacion: RegistrarUbicacion,
     private readonly obtenerUbicacionActual: ObtenerUbicacionActual,
     private readonly estimarLlegadaParada: EstimarLlegadaParada,
+    private readonly obtenerFlotaEnVivo: ObtenerFlotaEnVivo,
   ) {}
+
+  @Get('flota')
+  @Roles('administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Lista los viajes en curso de la compañía con la última ubicación de cada bus (T-27, RF-27, RF-40)',
+  })
+  @ApiOkResponse({ type: [ElementoFlotaEnVivoResponseDto] })
+  async flotaEnVivo(
+    @Req() peticion: ContextoRequest,
+  ): Promise<ElementoFlotaEnVivoResponseDto[]> {
+    return this.obtenerFlotaEnVivo.ejecutar(contextoDe(peticion));
+  }
 
   @Post('ubicaciones')
   @Roles('conductor', 'administrador', 'superadministrador')
