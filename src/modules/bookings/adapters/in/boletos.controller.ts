@@ -38,8 +38,10 @@ import { Boleto } from '../../domain/boleto.entity';
 import { ErrorDominioBoleto } from '../../domain/errores-dominio';
 import {
   AsientoOcupado,
+  BoletoNoEmitido,
   BoletoNoEncontrado,
   BoletoQRInvalido,
+  BoletoYaUsado,
   ViajeNoCoincide,
 } from '../../application/errores-aplicacion';
 import {
@@ -78,12 +80,13 @@ function traducirError(error: unknown): never {
   }
   if (
     error instanceof BoletoQRInvalido ||
+    error instanceof BoletoNoEmitido ||
     error instanceof ViajeNoCoincide ||
     error instanceof ErrorDominioBoleto
   ) {
     throw new BadRequestException(error.message);
   }
-  if (error instanceof AsientoOcupado) {
+  if (error instanceof AsientoOcupado || error instanceof BoletoYaUsado) {
     throw new ConflictException(error.message);
   }
   throw error;
@@ -225,6 +228,7 @@ export class BoletosController {
   @ApiBadRequestResponse({
     description: 'Código QR inválido o boleto no emitido',
   })
+  @ApiConflictResponse({ description: 'El boleto ya fue usado' })
   @ApiNotFoundResponse({ description: 'Boleto no encontrado' })
   @ApiForbiddenResponse({
     description: 'Se requiere rol de conductor o administrador',
