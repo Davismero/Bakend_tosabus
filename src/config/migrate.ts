@@ -184,6 +184,18 @@ const MIGRACIONES = [
     ),
     descripcion: 'consistencia de creado_en/actualizado_en y triggers',
   },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'tracking',
+      'infrastructure',
+      'migrations',
+      '016_ubicaciones_gps.sql',
+    ),
+    descripcion: 'ubicaciones GPS del conductor con consentimiento y RLS (T-23, RF-24, RF-28)',
+  },
 ] as const;
 
 /** Aplica todas las migraciones SQL. La URL se lee del entorno, nunca del repo. */
