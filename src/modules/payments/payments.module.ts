@@ -8,6 +8,8 @@ import { BOLETO_REPOSITORY } from '../bookings/infrastructure/tokens';
 import { CompaniesModule } from '../companies/companies.module';
 import { DatabasePort } from '../companies/infrastructure/database';
 import { DATABASE_PORT } from '../companies/infrastructure/tokens';
+import { EnviarNotificacion } from '../notifications/application/enviar-notificacion.use-case';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { PaymentsController } from './adapters/in/payments.controller';
 import { AnularOReembolsarPago } from './application/anular-reembolsar-pago.use-case';
 import { ConfirmarPago } from './application/confirmar-pago.use-case';
@@ -24,7 +26,7 @@ import { PAGO_REPOSITORY, PASARELA_PAGOS } from './infrastructure/tokens';
  * Módulo payments (T-28, RF-17, RF-22, RF-40).
  */
 @Module({
-  imports: [CompaniesModule, AuthModule, BookingsModule],
+  imports: [CompaniesModule, AuthModule, BookingsModule, NotificationsModule],
   controllers: [PaymentsController],
   providers: [
     JwtAuthGuard,
@@ -50,20 +52,35 @@ import { PAGO_REPOSITORY, PASARELA_PAGOS } from './infrastructure/tokens';
     },
     {
       provide: ConfirmarPago,
-      inject: [PAGO_REPOSITORY, BOLETO_REPOSITORY, PASARELA_PAGOS],
+      inject: [
+        PAGO_REPOSITORY,
+        BOLETO_REPOSITORY,
+        PASARELA_PAGOS,
+        EnviarNotificacion,
+      ],
       useFactory: (
         pagos: PagoRepository,
         boletos: BoletoRepository,
         pasarela: PasarelaPagosPort,
-      ): ConfirmarPago => new ConfirmarPago(pagos, boletos, pasarela),
+        enviarNotificacion: EnviarNotificacion,
+      ): ConfirmarPago =>
+        new ConfirmarPago(
+          pagos,
+          boletos,
+          pasarela,
+          undefined,
+          enviarNotificacion,
+        ),
     },
     {
       provide: RegistrarFalloPago,
-      inject: [PAGO_REPOSITORY, BOLETO_REPOSITORY],
+      inject: [PAGO_REPOSITORY, BOLETO_REPOSITORY, EnviarNotificacion],
       useFactory: (
         pagos: PagoRepository,
         boletos: BoletoRepository,
-      ): RegistrarFalloPago => new RegistrarFalloPago(pagos, boletos),
+        enviarNotificacion: EnviarNotificacion,
+      ): RegistrarFalloPago =>
+        new RegistrarFalloPago(pagos, boletos, enviarNotificacion),
     },
     {
       provide: ObtenerComprobantePago,

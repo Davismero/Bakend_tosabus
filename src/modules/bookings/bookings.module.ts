@@ -5,6 +5,8 @@ import { RolesGuard } from '../auth/adapters/in/roles.guard';
 import { CompaniesModule } from '../companies/companies.module';
 import { DatabasePort } from '../companies/infrastructure/database';
 import { DATABASE_PORT } from '../companies/infrastructure/tokens';
+import { EnviarNotificacion } from '../notifications/application/enviar-notificacion.use-case';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { BoletosController } from './adapters/in/boletos.controller';
 import { CancelarReserva } from './application/cancelar-reserva.use-case';
 import { CrearReserva, ttlReservaMinutos } from './application/crear-reserva.use-case';
@@ -22,7 +24,7 @@ import { BOLETO_REPOSITORY } from './infrastructure/tokens';
  * sin duplicarlos (RF-40).
  */
 @Module({
-  imports: [CompaniesModule, AuthModule],
+  imports: [CompaniesModule, AuthModule, NotificationsModule],
   controllers: [BoletosController],
   providers: [
     JwtAuthGuard,
@@ -35,13 +37,18 @@ import { BOLETO_REPOSITORY } from './infrastructure/tokens';
     },
     {
       provide: CrearReserva,
-      inject: [BOLETO_REPOSITORY],
-      useFactory: (repositorio: BoletoRepository): CrearReserva =>
+      inject: [BOLETO_REPOSITORY, EnviarNotificacion],
+      useFactory: (
+        repositorio: BoletoRepository,
+        enviarNotificacion: EnviarNotificacion,
+      ): CrearReserva =>
         new CrearReserva(
           repositorio,
           undefined,
           new ExpirarReservas(repositorio),
           ttlReservaMinutos(),
+          undefined,
+          enviarNotificacion,
         ),
     },
     {

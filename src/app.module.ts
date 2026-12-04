@@ -9,6 +9,7 @@ import { RoutesModule } from './modules/routes/routes.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
 
@@ -29,6 +30,7 @@ import { TrackingModule } from './modules/tracking/tracking.module';
     BookingsModule,
     TrackingModule,
     PaymentsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
 })

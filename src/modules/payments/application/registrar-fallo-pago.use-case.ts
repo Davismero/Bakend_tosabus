@@ -1,6 +1,7 @@
 import { Boleto } from '../../bookings/domain/boleto.entity';
 import { BoletoRepository } from '../../bookings/domain/boleto.repository';
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
+import { EnviarNotificacion } from '../../notifications/application/enviar-notificacion.use-case';
 import { Pago } from '../domain/pago.entity';
 import { PagoRepository } from '../domain/pago.repository';
 import {
@@ -31,6 +32,7 @@ export class RegistrarFalloPago {
   constructor(
     private readonly pagos: PagoRepository,
     private readonly boletos: BoletoRepository,
+    private readonly enviarNotificacion?: EnviarNotificacion,
   ) {}
 
   async ejecutar(
@@ -65,6 +67,19 @@ export class RegistrarFalloPago {
     const motivo = entrada.motivo?.trim() || MOTIVO_POR_DEFECTO;
     pago.marcarRechazado(motivo);
     const pagoActualizado = (await this.pagos.actualizar(pago)) ?? pago;
+
+    await this.enviarNotificacion
+      ?.ejecutar(
+        {
+          usuarioId: pagoActualizado.pasajeroId,
+          tipo: 'pago_rechazado',
+          titulo: 'Pago rechazado',
+          cuerpo: `No se pudo procesar tu pago: ${motivo}`,
+          referenciaId: pagoActualizado.id,
+        },
+        contexto,
+      )
+      .catch(() => undefined);
 
     return {
       pago: pagoActualizado,
