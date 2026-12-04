@@ -1,7 +1,7 @@
 import { DatabasePort } from '../../companies/infrastructure/database';
 
 import { Viaje } from '../domain/viaje.entity';
-import { ViajeRepository } from '../domain/viaje.repository';
+import { FiltroViajes, ViajeRepository } from '../domain/viaje.repository';
 
 interface FilaViaje {
   id: string;
@@ -59,17 +59,52 @@ function esViolacionUnica(error: unknown, restriccion: string): boolean {
 export class PostgresViajeRepository implements ViajeRepository {
   constructor(private readonly base: DatabasePort) {}
 
-  async listar(companyId: string, soloActivos = false): Promise<Viaje[]> {
-    const filtroEstado = soloActivos
-      ? " AND estado IN ('programado', 'en_curso')"
+  async listar(
+    companyId: string,
+    filtro?: boolean | FiltroViajes,
+  ): Promise<Viaje[]> {
+    const opciones: FiltroViajes =
+      typeof filtro === 'boolean' ? { soloActivos: filtro } : (filtro ?? {});
+    const condiciones: string[] = ['v.company_id = $1'];
+    const parametros: unknown[] = [companyId];
+
+    if (opciones.soloActivos) {
+      condiciones.push("v.estado IN ('programado', 'en_curso')");
+    }
+
+    const requiereRuta = Boolean(
+      opciones.origen?.trim() || opciones.destino?.trim(),
+    );
+    const joinRuta = requiereRuta
+      ? ' JOIN rutas r ON r.id = v.ruta_id AND r.company_id = v.company_id'
       : '';
+
+    if (opciones.origen?.trim()) {
+      parametros.push(`%${opciones.origen.trim()}%`);
+      condiciones.push(`r.origen ILIKE $${parametros.length}`);
+    }
+    if (opciones.destino?.trim()) {
+      parametros.push(`%${opciones.destino.trim()}%`);
+      condiciones.push(`r.destino ILIKE $${parametros.length}`);
+    }
+    if (opciones.fecha?.trim()) {
+      parametros.push(opciones.fecha.trim());
+      condiciones.push(
+        `v.fecha_hora_salida::date = $${parametros.length}::date`,
+      );
+    }
+
+    const columnas = COLUMNAS_VIAJE.split(', ')
+      .map((col) => `v.${col}`)
+      .join(', ');
+
     const filas = await this.base.conContexto<FilaViaje>(
       companyId,
-      `SELECT ${COLUMNAS_VIAJE}
-         FROM viajes
-        WHERE company_id = $1${filtroEstado}
-         ORDER BY fecha_hora_salida ASC`,
-      [companyId],
+      `SELECT ${columnas}
+         FROM viajes v${joinRuta}
+        WHERE ${condiciones.join(' AND ')}
+         ORDER BY v.fecha_hora_salida ASC`,
+      parametros,
     );
     return filas.map(aViaje);
   }

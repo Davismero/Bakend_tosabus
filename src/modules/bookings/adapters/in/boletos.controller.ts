@@ -29,6 +29,7 @@ import { JwtAuthGuard } from '../../../auth/adapters/in/jwt-auth.guard';
 import { Roles, RolesGuard } from '../../../auth/adapters/in/roles.guard';
 import { ContextoSeguridad } from '../../../companies/application/contexto-seguridad';
 import { CrearReserva } from '../../application/crear-reserva.use-case';
+import { ExpirarReservas } from '../../application/expirar-reservas.use-case';
 import { ListarBoletos } from '../../application/listar-boletos.use-case';
 import { ObtenerBoleto } from '../../application/obtener-boleto.use-case';
 import { ValidarQR } from '../../application/validar-qr.use-case';
@@ -65,6 +66,7 @@ function aRespuesta(boleto: Boleto): BoletoResponseDto {
     codigoQR: boleto.getCodigoQR,
     fechaUso: boleto.getFechaUso,
     creadoEn: boleto.creadoEn,
+    expiraEn: boleto.getExpiraEn,
   };
 }
 
@@ -96,6 +98,7 @@ export class BoletosController {
     private readonly listarBoletos: ListarBoletos,
     private readonly obtenerBoleto: ObtenerBoleto,
     private readonly validarQrCaso: ValidarQR,
+    private readonly expirarReservas: ExpirarReservas,
   ) {}
 
   @Post()
@@ -161,6 +164,23 @@ export class BoletosController {
     } catch (error) {
       return traducirError(error);
     }
+  }
+
+  @Post('expirar')
+  @Roles('administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Expira reservas `reservado` vencidas y libera asientos (T-16, RF-12)',
+  })
+  @ApiOkResponse({ description: 'Número de reservas expiradas' })
+  @ApiForbiddenResponse({ description: 'Se requiere rol de administrador' })
+  async expirar(
+    @Req() peticion: ContextoRequest,
+  ): Promise<{ expiradas: number }> {
+    const expiradas = await this.expirarReservas.ejecutar(
+      contextoDe(peticion).companyId,
+    );
+    return { expiradas };
   }
 
   @Post('validar-qr')

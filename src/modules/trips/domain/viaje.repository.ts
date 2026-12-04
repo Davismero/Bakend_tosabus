@@ -1,13 +1,21 @@
 import { Viaje } from './viaje.entity';
 
+/** Filtros opcionales para listar o buscar viajes (RF-06, RF-34). */
+export interface FiltroViajes {
+  soloActivos?: boolean;
+  origen?: string;
+  destino?: string;
+  fecha?: string;
+}
+
 /**
- * Puerto de salida del módulo trips para viajes (RF-34, RF-40).
+ * Puerto de salida del módulo trips para viajes (RF-06, RF-34, RF-40).
  */
 export interface ViajeRepository {
-  /** Lista los viajes de la compañía ordenados por fecha de salida. */
+  /** Lista o busca los viajes de la compañía ordenados por fecha de salida. */
   listar(
     companyId: string,
-    soloActivos?: boolean,
+    filtro?: boolean | FiltroViajes,
   ): Promise<Viaje[]>;
 
   /** Busca un viaje por id dentro de la compañía. */

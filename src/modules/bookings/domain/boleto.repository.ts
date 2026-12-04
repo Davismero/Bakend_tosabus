@@ -29,4 +29,7 @@ export interface BoletoRepository {
 
   /** Actualiza los datos o estado de un boleto existente. */
   actualizar(boleto: Boleto): Promise<Boleto | null>;
+
+  /** Reservas `reservado` con `expira_en` ya pasado (T-16, RF-12); no otros estados. */
+  listarReservadasVencidas(companyId: string, ahora: Date): Promise<Boleto[]>;
 }

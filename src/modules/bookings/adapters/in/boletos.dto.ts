@@ -101,7 +101,13 @@ export class BoletoResponseDto {
   numeroAsiento!: number;
 
   @ApiProperty()
-  estado!: 'reservado' | 'pagado' | 'emitido' | 'usado' | 'cancelado';
+  estado!:
+    | 'reservado'
+    | 'pagado'
+    | 'emitido'
+    | 'usado'
+    | 'cancelado'
+    | 'expirado';
 
   @ApiPropertyOptional()
   codigoQR?: string;
@@ -111,4 +117,10 @@ export class BoletoResponseDto {
 
   @ApiProperty({ type: String })
   creadoEn!: Date;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Instante de expiración de la reserva sin pago (T-16, RF-12)',
+  })
+  expiraEn?: Date;
 }

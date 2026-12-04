@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -66,6 +67,33 @@ export class ListarViajesQueryDto {
   })
   @IsBoolean({ message: 'soloActivos debe ser true o false' })
   soloActivos?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Ciudad de origen de la ruta (RF-06)',
+    example: 'Tosagua',
+  })
+  @IsOptional()
+  @IsString()
+  origen?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ciudad de destino de la ruta (RF-06)',
+    example: 'Chone',
+  })
+  @IsOptional()
+  @IsString()
+  destino?: string;
+
+  @ApiPropertyOptional({
+    description: 'Fecha de salida en formato YYYY-MM-DD (RF-06)',
+    example: '2026-12-10',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'fecha debe tener formato YYYY-MM-DD',
+  })
+  fecha?: string;
 }
 
 export class ViajeResponseDto {

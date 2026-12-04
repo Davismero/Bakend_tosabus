@@ -1,10 +1,12 @@
 import { ErrorDominioBoleto } from './errores-dominio';
 
-/** Datos para crear una reserva de asiento (T-15, RF-11). */
+/** Datos para crear una reserva de asiento (T-15, RF-11, T-16). */
 export interface DatosReserva {
   viajeId: string;
   pasajeroId: string;
   numeroAsiento: number;
+  /** Instante de expiración de la reserva sin pago (T-16, RF-12). */
+  expiraEn?: Date;
 }
 
 /** Datos para validar un boleto por QR (T-20, RF-16). */
@@ -63,9 +65,15 @@ function validarConductorId(conductorId: string): string {
 }
 
 /**
- * Estados posibles de un boleto (RF-10, RF-13).
+ * Estados posibles de un boleto (RF-10, RF-13, T-16).
  */
-type EstadoBoleto = 'reservado' | 'pagado' | 'emitido' | 'usado' | 'cancelado';
+export type EstadoBoleto =
+  | 'reservado'
+  | 'pagado'
+  | 'emitido'
+  | 'usado'
+  | 'cancelado'
+  | 'expirado';
 
 /**
  * Entidad Boleto de TosaBus (T-15, T-17, T-20, RF-10, RF-13, RF-22).
@@ -82,6 +90,8 @@ export class Boleto {
     private codigoQR?: string,
     private fechaUso?: Date,
     readonly creadoEn: Date = new Date(),
+    /** Instante de expiración si no se paga; `null` si no aplica (T-16). */
+    private expiraEn?: Date,
   ) {}
 
   /** Crea un boleto en estado reservado (sin QR aún). */
@@ -91,6 +101,7 @@ export class Boleto {
     viajeId: string;
     pasajeroId: string;
     numeroAsiento: number;
+    expiraEn?: Date;
   }): Boleto {
     return new Boleto(
       datos.id,
@@ -102,6 +113,7 @@ export class Boleto {
       undefined,
       undefined,
       new Date(),
+      datos.expiraEn,
     );
   }
 
@@ -112,6 +124,13 @@ export class Boleto {
     }
     if (this.estado === 'cancelado') {
       throw new ErrorDominioBoleto('No se puede emitir un boleto cancelado');
+    }
+    if (this.estado === 'expirado') {
+      throw new ErrorDominioBoleto('No se puede emitir un boleto expirado');
+    }
+    // T-16: una reserva `reservado` ya vencida no se puede emitir (libera el asiento).
+    if (this.estaVencido()) {
+      throw new ErrorDominioBoleto('La reserva ha expirado (T-16, RF-12)');
     }
     this.codigoQR = validarCodigoQR(codigoQR);
     this.estado = 'emitido';
@@ -167,6 +186,33 @@ export class Boleto {
     return this.fechaUso;
   }
 
+  /** Instante de expiración de la reserva sin pago, si aplica (T-16). */
+  get getExpiraEn(): Date | undefined {
+    return this.expiraEn;
+  }
+
+  /** `reservado` vencida si `expira_en` ya pasó; otros estados no expiran (T-16, RF-12). */
+  estaVencido(ahora: Date = new Date()): boolean {
+    return (
+      this.estado === 'reservado' &&
+      this.expiraEn !== undefined &&
+      this.expiraEn.getTime() <= ahora.getTime()
+    );
+  }
+
+  /** Expira una reserva vencida, liberando el asiento (T-16, RF-12). */
+  expirar(ahora: Date = new Date()): void {
+    if (this.estado !== 'reservado') {
+      throw new ErrorDominioBoleto(
+        `No se puede expirar un boleto en estado ${this.estado}`,
+      );
+    }
+    if (!this.estaVencido(ahora)) {
+      throw new ErrorDominioBoleto('La reserva aún no ha vencido');
+    }
+    this.estado = 'expirado';
+  }
+
   /** Reconstruye un boleto desde persistencia. */
   static restaurar(datos: {
     id: string;
@@ -178,6 +224,7 @@ export class Boleto {
     codigoQR?: string;
     fechaUso?: Date;
     creadoEn: Date;
+    expiraEn?: Date;
   }): Boleto {
     return new Boleto(
       datos.id,
@@ -189,6 +236,7 @@ export class Boleto {
       datos.codigoQR,
       datos.fechaUso,
       datos.creadoEn,
+      datos.expiraEn,
     );
   }
 }

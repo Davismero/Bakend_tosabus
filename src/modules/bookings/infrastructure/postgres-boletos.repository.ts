@@ -1,8 +1,6 @@
 import { DatabasePort } from '../../companies/infrastructure/database';
-import {
-  AsientoOcupado,
-} from '../application/errores-aplicacion';
-import { Boleto } from '../domain/boleto.entity';
+import { AsientoOcupado } from '../application/errores-aplicacion';
+import { Boleto, EstadoBoleto } from '../domain/boleto.entity';
 import { BoletoRepository } from '../domain/boleto.repository';
 
 interface FilaBoleto {
@@ -15,10 +13,11 @@ interface FilaBoleto {
   codigo_qr?: string;
   fecha_uso?: Date | string;
   creado_en: Date | string;
+  expira_en?: Date | string | null;
 }
 
 const COLUMNAS_BOLETO =
-  'id, company_id, viaje_id, pasajero_id, numero_asiento, estado, codigo_qr, fecha_uso, creado_en';
+  'id, company_id, viaje_id, pasajero_id, numero_asiento, estado, codigo_qr, fecha_uso, creado_en, expira_en';
 
 function aBoleto(fila: FilaBoleto): Boleto {
   return Boleto.restaurar({
@@ -27,7 +26,7 @@ function aBoleto(fila: FilaBoleto): Boleto {
     viajeId: fila.viaje_id,
     pasajeroId: fila.pasajero_id,
     numeroAsiento: fila.numero_asiento,
-    estado: fila.estado as 'reservado' | 'pagado' | 'emitido' | 'usado' | 'cancelado',
+    estado: fila.estado as EstadoBoleto,
     codigoQR: fila.codigo_qr,
     fechaUso:
       fila.fecha_uso instanceof Date
@@ -36,9 +35,12 @@ function aBoleto(fila: FilaBoleto): Boleto {
           ? new Date(fila.fecha_uso)
           : undefined,
     creadoEn:
-      fila.creado_en instanceof Date
-        ? fila.creado_en
-        : new Date(fila.creado_en),
+      fila.creado_en instanceof Date ? fila.creado_en : new Date(fila.creado_en),
+    expiraEn: fila.expira_en
+      ? fila.expira_en instanceof Date
+        ? fila.expira_en
+        : new Date(fila.expira_en)
+      : undefined,
   });
 }
 
@@ -125,14 +127,18 @@ export class PostgresBoletoRepository implements BoletoRepository {
     numeroAsiento: number,
     excluirBoletoId?: string,
   ): Promise<boolean> {
+    const condicionActivo = `estado NOT IN ('cancelado', 'expirado')
+            AND (estado <> 'reservado' OR expira_en IS NULL OR expira_en > now())`;
     const sql = excluirBoletoId
       ? `SELECT EXISTS (
            SELECT 1 FROM boletos
             WHERE company_id = $1 AND viaje_id = $2 AND numero_asiento = $3 AND id <> $4
+              AND ${condicionActivo}
          ) AS existe`
       : `SELECT EXISTS (
            SELECT 1 FROM boletos
             WHERE company_id = $1 AND viaje_id = $2 AND numero_asiento = $3
+              AND ${condicionActivo}
          ) AS existe`;
     const parametros = excluirBoletoId
       ? [companyId, viajeId, numeroAsiento, excluirBoletoId]
@@ -150,8 +156,8 @@ export class PostgresBoletoRepository implements BoletoRepository {
       const filas = await this.base.conContexto<FilaBoleto>(
         boleto.companyId,
         `INSERT INTO boletos
-           (id, company_id, viaje_id, pasajero_id, numero_asiento, estado, codigo_qr, fecha_uso, creado_en)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           (id, company_id, viaje_id, pasajero_id, numero_asiento, estado, codigo_qr, fecha_uso, creado_en, expira_en)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          RETURNING ${COLUMNAS_BOLETO}`,
         [
           boleto.id,
@@ -165,11 +171,12 @@ export class PostgresBoletoRepository implements BoletoRepository {
             ? boleto.getFechaUso.toISOString()
             : null,
           boleto.creadoEn.toISOString(),
+          boleto.getExpiraEn ? boleto.getExpiraEn.toISOString() : null,
         ],
       );
       return aBoleto(filas[0]);
     } catch (error) {
-      if (esViolacionUnica(error, 'boletos_viaje_id_numero_asiento_key')) {
+      if (esViolacionUnica(error, 'boletos_asiento_activo_key')) {
         throw new AsientoOcupado();
       }
       throw error;
@@ -186,7 +193,8 @@ export class PostgresBoletoRepository implements BoletoRepository {
                 numero_asiento = $5,
                 estado = $6,
                 codigo_qr = $7,
-                fecha_uso = $8
+                fecha_uso = $8,
+                expira_en = $9
           WHERE company_id = $1 AND id = $2
           RETURNING ${COLUMNAS_BOLETO}`,
         [
@@ -200,14 +208,30 @@ export class PostgresBoletoRepository implements BoletoRepository {
           boleto.getFechaUso
             ? boleto.getFechaUso.toISOString()
             : null,
+          boleto.getExpiraEn ? boleto.getExpiraEn.toISOString() : null,
         ],
       );
       return filas.length > 0 ? aBoleto(filas[0]) : null;
     } catch (error) {
-      if (esViolacionUnica(error, 'boletos_viaje_id_numero_asiento_key')) {
+      if (esViolacionUnica(error, 'boletos_asiento_activo_key')) {
         throw new AsientoOcupado();
       }
       throw error;
     }
+  }
+
+  async listarReservadasVencidas(companyId: string, ahora: Date): Promise<Boleto[]> {
+    const filas = await this.base.conContexto<FilaBoleto>(
+      companyId,
+      `SELECT ${COLUMNAS_BOLETO}
+         FROM boletos
+        WHERE company_id = $1
+          AND estado = 'reservado'
+          AND expira_en IS NOT NULL
+          AND expira_en <= $2
+        ORDER BY expira_en ASC`,
+      [companyId, ahora.toISOString()],
+    );
+    return filas.map(aBoleto);
   }
 }

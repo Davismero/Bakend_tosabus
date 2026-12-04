@@ -107,19 +107,24 @@ export class ViajesController {
   ) {}
 
   @Get()
-  @Roles('administrador', 'superadministrador')
-  @ApiOperation({ summary: 'Lista los viajes de la compañía (RF-34)' })
+  @Roles('pasajero', 'administrador', 'superadministrador')
+  @ApiOperation({ summary: 'Lista o busca viajes de la compañía (RF-06, RF-34)' })
   @ApiOkResponse({ type: [ViajeResponseDto] })
   @ApiUnauthorizedResponse({ description: 'Token ausente o inválido' })
-  @ApiForbiddenResponse({ description: 'Se requiere rol de administrador' })
+  @ApiForbiddenResponse({ description: 'Rol no autorizado' })
   async listarViajes(
     @Query() consulta: ListarViajesQueryDto,
     @Req() peticion: ContextoRequest,
   ): Promise<ViajeResponseDto[]> {
-    const lista = await this.listar.ejecutar(
-      contextoDe(peticion),
-      consulta.soloActivos === true,
-    );
+    const contexto = contextoDe(peticion);
+    const soloActivos =
+      contexto.rol === 'pasajero' || consulta.soloActivos === true;
+    const lista = await this.listar.ejecutar(contexto, {
+      soloActivos,
+      origen: consulta.origen,
+      destino: consulta.destino,
+      fecha: consulta.fecha,
+    });
     return lista.map(aRespuesta);
   }
 

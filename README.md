@@ -11,7 +11,7 @@ tarifas** (**RF-07**, **RF-08** y **RF-09**), el módulo `fleet` de **T-10:
 API de buses (RF-32)** y **T-11: API de conductores (RF-33)**, el módulo
 `trips` de **T-12: programación de viajes (RF-34)** y el módulo `bookings` de
 **T-15: reservas y boletos (RF-11)** con la validación de QR de **T-20
-(RF-16)**.
+(RF-16)** y la **expiración de reservas sin pago de T-16 (RF-12)**.
 
 T-05 emite un access token de 15 minutos y un refresh token de 7 días: la
 sesión caduca por inactividad pero se renueva con uso. El `companyId` y el `rol`
@@ -82,7 +82,7 @@ negocio sí: aplica las migraciones antes de usarlos.
 # Construye la imagen y levanta PostgreSQL + API
 docker compose up -d --build
 
-# Aplica las migraciones 001 a 009 dentro del contenedor (una sola vez)
+# Aplica las migraciones 001 a 010 dentro del contenedor (una sola vez)
 docker compose exec api node dist/modules/companies/infrastructure/migrate.js
 
 # Ver estado y registros
@@ -582,6 +582,7 @@ servidor.
 | PATCH | `/trips/:id`, `/trips/:id/desactivar` | administrador, superadministrador | T-12, RF-34 |
 | POST | `/bookings` | pasajero, administrador, superadministrador | T-15, RF-11 |
 | GET | `/bookings`, `/bookings/:id` | pasajero, conductor, administrador, superadministrador | T-15 |
+| POST | `/bookings/expirar` | administrador, superadministrador | T-16, RF-12 |
 | POST | `/bookings/validar-qr` | conductor, administrador, superadministrador | T-20, RF-16 |
 
 ### Contrato de flota
@@ -600,10 +601,25 @@ asiento (RF-11) y devuelve el boleto en estado `reservado`, sin código QR. El Q
 se genera al confirmar el pago (RF-13); T-17 lo muestra en la app y T-20 lo
 valida el conductor. Los datos de tarjeta nunca pasan por esta API (RF-22).
 
+### T-16 expiración de reservas sin pago (RF-12)
+
+Una reserva `reservado` no pagada expira pasado `RESERVA_EXPIRACION_MINUTOS`
+(entero >0, **defecto 15**; `.env.example`; **no per-company; no inventa número
+del DERCAS**). Pasa a **`expirado`** y **libera el asiento**. Estados:
+`reservado`, `pagado`, `emitido`, `usado`, `cancelado`, `expirado`. **Solo
+`reservado` expira**; no `pagado/emitido/usado`; no emitir `expirado` ni
+`reservado` ya vencida; `cancelado`/`expirado` no bloquean. Campo `expira_en` +
+`expiraEn`. `ExpirarReservas` idempotente: **perezosa** en `CrearReserva` +
+**`POST /bookings/expirar`** admin; **sin `@nestjs/schedule`**. **No toca pagos
+reales** (T-28+ no implementado); “no se paga” = `reservado` vencido.
+**Migración aditiva 010** (`expira_en`, `expirado`, **índice único parcial
+`WHERE estado NOT IN ('cancelado','expirado')`**; drop `boletos_viaje_id_numero_asiento_key`).
+**No verificado contra PostgreSQL real aquí.**
+
 ### Base de datos
 
 `npm.cmd run db:migrate` aplica en orden y de forma idempotente las migraciones
-001 a 009 (compañías, usuarios, refresh tokens, rutas, horarios, buses,
+001 a 010 (compañías, usuarios, refresh tokens, rutas, horarios, buses,
 conductores, viajes y boletos). En producción, `npm.cmd run db:migrate:prod`
 usa la copia compilada en `dist/`; `nest-cli.json` copia los `.sql` al compilar.
 
@@ -634,7 +650,7 @@ src/
 ├── config/
 │   ├── api.ts              # Prefijo global compartido
 │   ├── env.validation.ts   # Validación de variables de entorno
-│   └── migrate.ts          # Ejecuta 001 a 009 en orden
+│   └── migrate.ts          # Ejecuta 001 a 010 en orden
 └── modules/
     ├── README.md           # Patrón de capas y módulos previstos
     ├── auth/               # T-04 registro (RF-01) + T-05 sesión JWT (RF-02)
