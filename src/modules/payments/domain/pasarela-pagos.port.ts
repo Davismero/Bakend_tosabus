@@ -21,6 +21,19 @@ export interface RespuestaInicioPasarela {
   modoPruebas: boolean;
 }
 
+export interface SolicitudConfirmacionPasarela {
+  referenciaExterna: string;
+  monto: number;
+  moneda: string;
+  firma?: string;
+}
+
+export interface RespuestaConfirmacionPasarela {
+  aprobado: boolean;
+  referenciaExterna: string;
+  motivo?: string;
+}
+
 export interface PasarelaPagosPort {
   readonly nombreProveedor: string;
   readonly modoPruebas: boolean;
@@ -28,4 +41,8 @@ export interface PasarelaPagosPort {
   iniciarPago(
     solicitud: SolicitudPagoPasarela,
   ): Promise<RespuestaInicioPasarela>;
+
+  verificarConfirmacion(
+    solicitud: SolicitudConfirmacionPasarela,
+  ): Promise<RespuestaConfirmacionPasarela>;
 }

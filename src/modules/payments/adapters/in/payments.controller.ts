@@ -23,14 +23,22 @@ import { Request } from 'express';
 import { JwtAuthGuard } from '../../../auth/adapters/in/jwt-auth.guard';
 import { Roles, RolesGuard } from '../../../auth/adapters/in/roles.guard';
 import { ContextoSeguridad } from '../../../companies/application/contexto-seguridad';
+import { ConfirmarPago } from '../../application/confirmar-pago.use-case';
 import {
   AccesoPagoDenegado,
   BoletoNoPagable,
   BoletoPagoNoEncontrado,
+  ConfirmacionPasarelaInvalida,
+  PagoNoEncontrado,
 } from '../../application/errores-aplicacion';
 import { IniciarPago } from '../../application/iniciar-pago.use-case';
 import { ErrorDominioPago } from '../../domain/errores-dominio';
-import { IniciarPagoDto, PagoIniciadoResponseDto } from './payments.dto';
+import {
+  ConfirmarPagoDto,
+  IniciarPagoDto,
+  PagoConfirmadoResponseDto,
+  PagoIniciadoResponseDto,
+} from './payments.dto';
 
 type ContextoRequest = Request & { contexto?: ContextoSeguridad };
 
@@ -45,13 +53,19 @@ function traducirError(error: unknown): never {
   if (error instanceof AccesoPagoDenegado) {
     throw new ForbiddenException(error.message);
   }
-  if (error instanceof BoletoPagoNoEncontrado) {
+  if (
+    error instanceof BoletoPagoNoEncontrado ||
+    error instanceof PagoNoEncontrado
+  ) {
     throw new NotFoundException(error.message);
   }
   if (error instanceof BoletoNoPagable) {
     throw new ConflictException(error.message);
   }
-  if (error instanceof ErrorDominioPago) {
+  if (
+    error instanceof ErrorDominioPago ||
+    error instanceof ConfirmacionPasarelaInvalida
+  ) {
     throw new BadRequestException(error.message);
   }
   throw error;
@@ -65,7 +79,10 @@ function traducirError(error: unknown): never {
 @Controller('payments')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class PaymentsController {
-  constructor(private readonly iniciarPago: IniciarPago) {}
+  constructor(
+    private readonly iniciarPago: IniciarPago,
+    private readonly confirmarPago: ConfirmarPago,
+  ) {}
 
   @Post('iniciar')
   @Roles('pasajero', 'administrador', 'superadministrador')
@@ -99,7 +116,50 @@ export class PaymentsController {
         claveIdempotencia: resultado.pago.claveIdempotencia,
         urlCheckout: resultado.urlCheckout,
         modoPruebas: resultado.modoPruebas,
+        idempotente: resultado.idempotente,
         creadoEn: resultado.pago.creadoEn,
+      };
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
+  @Post('confirmar')
+  @Roles('pasajero', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Confirma automáticamente un pago aprobado por la pasarela y emite el boleto con QR de forma idempotente (T-29, RF-18)',
+  })
+  @ApiCreatedResponse({ type: PagoConfirmadoResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Faltan identificadores o confirmación de pasarela inválida',
+  })
+  @ApiNotFoundResponse({ description: 'Pago o boleto no encontrado' })
+  @ApiConflictResponse({
+    description: 'La reserva expiró o no está en estado pagable',
+  })
+  async confirmar(
+    @Body() datos: ConfirmarPagoDto,
+    @Req() peticion: ContextoRequest,
+  ): Promise<PagoConfirmadoResponseDto> {
+    if (!datos.pagoId && !datos.referenciaExterna) {
+      throw new BadRequestException(
+        'Debes enviar pagoId o referenciaExterna para confirmar el pago',
+      );
+    }
+    try {
+      const resultado = await this.confirmarPago.ejecutar(
+        datos,
+        contextoDe(peticion),
+      );
+      return {
+        pagoId: resultado.pago.id,
+        boletoId: resultado.boleto.id,
+        estadoPago: resultado.pago.estadoActual,
+        estadoBoleto: resultado.boleto.getEstado,
+        codigoQR: resultado.boleto.getCodigoQR,
+        referenciaExterna: resultado.pago.referenciaPasarela,
+        idempotente: resultado.idempotente,
       };
     } catch (error) {
       return traducirError(error);
