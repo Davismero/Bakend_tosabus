@@ -5,10 +5,14 @@ import {
   BoletoNoEncontrado,
   BoletoNoEmitido,
   BoletoQRInvalido,
+  BoletoYaUsado,
   ViajeNoCoincide,
 } from './errores-aplicacion';
 
-/** RF-16: valida el código QR de un boleto por el conductor. */
+/**
+ * RF-16, RF-40: valida el código QR de un boleto por el conductor.
+ * Distingue boleto válido, ya usado e inválido, respetando el aislamiento por compañía.
+ */
 export class ValidarQR {
   constructor(private readonly repositorio: BoletoRepository) {}
 
@@ -18,22 +22,26 @@ export class ValidarQR {
       conductorId: string;
       viajeId: string;
     },
-    _contexto: ContextoSeguridad,
+    contexto: ContextoSeguridad,
   ): Promise<Boleto> {
     const boleto = await this.repositorio.buscarPorCodigoQR(datos.codigoQR);
     if (!boleto) {
       throw new BoletoQRInvalido();
     }
 
-    if (boleto.getEstado !== 'emitido') {
-      throw new BoletoNoEmitido();
-    }
-
     if (
-      boleto.id !== datos.codigoQR.split('-')[2]?.toLowerCase() &&
-      boleto.getCodigoQR !== datos.codigoQR
+      contexto.rol !== 'superadministrador' &&
+      boleto.companyId !== contexto.companyId
     ) {
       throw new BoletoQRInvalido();
+    }
+
+    if (boleto.getEstado === 'usado') {
+      throw new BoletoYaUsado();
+    }
+
+    if (boleto.getEstado !== 'emitido') {
+      throw new BoletoNoEmitido();
     }
 
     if (boleto.viajeId !== datos.viajeId) {
