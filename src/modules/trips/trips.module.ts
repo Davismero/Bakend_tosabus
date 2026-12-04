@@ -9,6 +9,8 @@ import { ViajesController } from './adapters/in/viajes.controller';
 import { CrearViaje } from './application/crear-viaje.use-case';
 import { DesactivarViaje } from './application/desactivar-viaje.use-case';
 import { EditarViaje } from './application/editar-viaje.use-case';
+import { FinalizarViaje } from './application/finalizar-viaje.use-case';
+import { IniciarViaje } from './application/iniciar-viaje.use-case';
 import { ListarViajes } from './application/listar-viajes.use-case';
 import { ObtenerViaje } from './application/obtener-viaje.use-case';
 import { ViajeRepository } from './domain/viaje.repository';
@@ -60,6 +62,18 @@ import { VIAJE_REPOSITORY } from './infrastructure/tokens';
       inject: [VIAJE_REPOSITORY],
       useFactory: (repositorio: ViajeRepository): DesactivarViaje =>
         new DesactivarViaje(repositorio),
+    },
+    {
+      provide: IniciarViaje,
+      inject: [VIAJE_REPOSITORY],
+      useFactory: (repositorio: ViajeRepository): IniciarViaje =>
+        new IniciarViaje(repositorio),
+    },
+    {
+      provide: FinalizarViaje,
+      inject: [VIAJE_REPOSITORY],
+      useFactory: (repositorio: ViajeRepository): FinalizarViaje =>
+        new FinalizarViaje(repositorio),
     },
   ],
   exports: [VIAJE_REPOSITORY],

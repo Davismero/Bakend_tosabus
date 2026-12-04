@@ -32,6 +32,8 @@ import { ContextoSeguridad } from '../../../companies/application/contexto-segur
 import { CrearViaje } from '../../application/crear-viaje.use-case';
 import { DesactivarViaje } from '../../application/desactivar-viaje.use-case';
 import { EditarViaje } from '../../application/editar-viaje.use-case';
+import { FinalizarViaje } from '../../application/finalizar-viaje.use-case';
+import { IniciarViaje } from '../../application/iniciar-viaje.use-case';
 import {
   RutaNoEncontrada,
   ViajeConCruceBus,
@@ -104,10 +106,12 @@ export class ViajesController {
     private readonly crear: CrearViaje,
     private readonly editar: EditarViaje,
     private readonly desactivarCaso: DesactivarViaje,
+    private readonly iniciarCaso: IniciarViaje,
+    private readonly finalizarCaso: FinalizarViaje,
   ) {}
 
   @Get()
-  @Roles('pasajero', 'administrador', 'superadministrador')
+  @Roles('pasajero', 'conductor', 'administrador', 'superadministrador')
   @ApiOperation({ summary: 'Lista o busca viajes de la compañía (RF-06, RF-34)' })
   @ApiOkResponse({ type: [ViajeResponseDto] })
   @ApiUnauthorizedResponse({ description: 'Token ausente o inválido' })
@@ -180,6 +184,46 @@ export class ViajesController {
     try {
       return aRespuesta(
         await this.editar.ejecutar(id, datos, contextoDe(peticion)),
+      );
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
+  @Post(':id/iniciar')
+  @Roles('conductor', 'administrador', 'superadministrador')
+  @ApiOperation({ summary: 'Inicia un viaje programado (T-22, RF-23)' })
+  @ApiOkResponse({ type: ViajeResponseDto })
+  @ApiBadRequestResponse({ description: 'El viaje no está programado' })
+  @ApiNotFoundResponse({ description: 'Viaje no encontrado' })
+  @ApiForbiddenResponse({ description: 'Rol no autorizado' })
+  async iniciarViaje(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Req() peticion: ContextoRequest,
+  ): Promise<ViajeResponseDto> {
+    try {
+      return aRespuesta(
+        await this.iniciarCaso.ejecutar(id, contextoDe(peticion)),
+      );
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
+  @Post(':id/finalizar')
+  @Roles('conductor', 'administrador', 'superadministrador')
+  @ApiOperation({ summary: 'Finaliza un viaje en curso (T-22, RF-23)' })
+  @ApiOkResponse({ type: ViajeResponseDto })
+  @ApiBadRequestResponse({ description: 'El viaje no está en curso' })
+  @ApiNotFoundResponse({ description: 'Viaje no encontrado' })
+  @ApiForbiddenResponse({ description: 'Rol no autorizado' })
+  async finalizarViaje(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Req() peticion: ContextoRequest,
+  ): Promise<ViajeResponseDto> {
+    try {
+      return aRespuesta(
+        await this.finalizarCaso.ejecutar(id, contextoDe(peticion)),
       );
     } catch (error) {
       return traducirError(error);
