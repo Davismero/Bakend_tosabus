@@ -9,8 +9,10 @@ import { CompaniesModule } from '../companies/companies.module';
 import { DatabasePort } from '../companies/infrastructure/database';
 import { DATABASE_PORT } from '../companies/infrastructure/tokens';
 import { PaymentsController } from './adapters/in/payments.controller';
+import { AnularOReembolsarPago } from './application/anular-reembolsar-pago.use-case';
 import { ConfirmarPago } from './application/confirmar-pago.use-case';
 import { IniciarPago } from './application/iniciar-pago.use-case';
+import { ObtenerComprobantePago } from './application/obtener-comprobante-pago.use-case';
 import { RegistrarFalloPago } from './application/registrar-fallo-pago.use-case';
 import { PagoRepository } from './domain/pago.repository';
 import { PasarelaPagosPort } from './domain/pasarela-pagos.port';
@@ -63,6 +65,24 @@ import { PAGO_REPOSITORY, PASARELA_PAGOS } from './infrastructure/tokens';
         boletos: BoletoRepository,
       ): RegistrarFalloPago => new RegistrarFalloPago(pagos, boletos),
     },
+    {
+      provide: ObtenerComprobantePago,
+      inject: [PAGO_REPOSITORY, BOLETO_REPOSITORY],
+      useFactory: (
+        pagos: PagoRepository,
+        boletos: BoletoRepository,
+      ): ObtenerComprobantePago => new ObtenerComprobantePago(pagos, boletos),
+    },
+    {
+      provide: AnularOReembolsarPago,
+      inject: [PAGO_REPOSITORY, BOLETO_REPOSITORY, PASARELA_PAGOS],
+      useFactory: (
+        pagos: PagoRepository,
+        boletos: BoletoRepository,
+        pasarela: PasarelaPagosPort,
+      ): AnularOReembolsarPago =>
+        new AnularOReembolsarPago(pagos, boletos, pasarela),
+    },
   ],
   exports: [
     PAGO_REPOSITORY,
@@ -70,6 +90,8 @@ import { PAGO_REPOSITORY, PASARELA_PAGOS } from './infrastructure/tokens';
     IniciarPago,
     ConfirmarPago,
     RegistrarFalloPago,
+    ObtenerComprobantePago,
+    AnularOReembolsarPago,
   ],
 })
 export class PaymentsModule {}

@@ -34,6 +34,19 @@ export interface RespuestaConfirmacionPasarela {
   motivo?: string;
 }
 
+export interface SolicitudReembolsoPasarela {
+  referenciaExterna: string;
+  monto: number;
+  moneda: string;
+  motivo: string;
+}
+
+export interface RespuestaReembolsoPasarela {
+  reembolsado: boolean;
+  referenciaReembolso: string;
+  motivo?: string;
+}
+
 export interface PasarelaPagosPort {
   readonly nombreProveedor: string;
   readonly modoPruebas: boolean;
@@ -45,4 +58,8 @@ export interface PasarelaPagosPort {
   verificarConfirmacion(
     solicitud: SolicitudConfirmacionPasarela,
   ): Promise<RespuestaConfirmacionPasarela>;
+
+  reembolsarPago(
+    solicitud: SolicitudReembolsoPasarela,
+  ): Promise<RespuestaReembolsoPasarela>;
 }

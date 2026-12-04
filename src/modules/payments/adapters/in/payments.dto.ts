@@ -185,3 +185,77 @@ export class PagoRechazadoResponseDto {
   @ApiProperty()
   puedeReintentar!: boolean;
 }
+
+export class ComprobantePagoResponseDto {
+  @ApiProperty()
+  numeroComprobante!: string;
+
+  @ApiProperty()
+  pagoId!: string;
+
+  @ApiProperty()
+  boletoId!: string;
+
+  @ApiProperty()
+  pasajeroId!: string;
+
+  @ApiProperty()
+  viajeId!: string;
+
+  @ApiProperty()
+  numeroAsiento!: number;
+
+  @ApiPropertyOptional()
+  codigoQR?: string;
+
+  @ApiProperty()
+  monto!: number;
+
+  @ApiProperty()
+  moneda!: string;
+
+  @ApiProperty()
+  estadoPago!: string;
+
+  @ApiProperty()
+  proveedor!: string;
+
+  @ApiProperty()
+  referenciaExterna!: string;
+
+  @ApiProperty({ type: String })
+  fechaEmision!: Date;
+}
+
+export class ReembolsarPagoDto {
+  @ApiPropertyOptional({
+    example: 'Cancelación de viaje por el pasajero',
+    description: 'Motivo de la anulación o reembolso (RF-21)',
+  })
+  @IsOptional()
+  @IsString()
+  motivo?: string;
+}
+
+export class PagoReembolsadoResponseDto {
+  @ApiProperty()
+  pagoId!: string;
+
+  @ApiProperty()
+  boletoId!: string;
+
+  @ApiProperty()
+  estadoPago!: string;
+
+  @ApiProperty()
+  estadoBoleto!: string;
+
+  @ApiProperty()
+  referenciaExterna!: string;
+
+  @ApiPropertyOptional()
+  motivo?: string;
+
+  @ApiProperty()
+  idempotente!: boolean;
+}

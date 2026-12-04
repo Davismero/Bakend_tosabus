@@ -145,6 +145,7 @@ describe('ConfirmarPago (T-29, RF-18, RF-40)', () => {
         verificaciones += 1;
         return base.verificarConfirmacion(s);
       },
+      reembolsarPago: (s) => base.reembolsarPago(s),
     };
     const caso = new ConfirmarPago(
       crearPagoRepoMemoria([pagoPendiente()]),
@@ -187,6 +188,9 @@ describe('ConfirmarPago (T-29, RF-18, RF-40)', () => {
           referenciaExterna: s.referenciaExterna,
           motivo: 'Firma inválida',
         };
+      },
+      async reembolsarPago() {
+        throw new Error('no usado');
       },
     };
     const pagos = crearPagoRepoMemoria([pagoPendiente()]);
