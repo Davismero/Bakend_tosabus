@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { JwtAuthGuard } from '../auth/adapters/in/jwt-auth.guard';
 import { RolesGuard } from '../auth/adapters/in/roles.guard';
@@ -24,7 +24,7 @@ import { BOLETO_REPOSITORY } from './infrastructure/tokens';
  * sin duplicarlos (RF-40).
  */
 @Module({
-  imports: [CompaniesModule, AuthModule, NotificationsModule],
+  imports: [CompaniesModule, AuthModule, forwardRef(() => NotificationsModule)],
   controllers: [BoletosController],
   providers: [
     JwtAuthGuard,
