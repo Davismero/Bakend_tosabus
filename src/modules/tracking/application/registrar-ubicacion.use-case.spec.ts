@@ -79,7 +79,12 @@ describe('RegistrarUbicacion (T-23, RF-24, RF-28, RF-40)', () => {
   it('registra la ubicación cuando hay consentimiento y el viaje está en curso', async () => {
     const ubicaciones = crearUbicacionRepoMemoria();
     const viajes = crearViajeRepoMemoria([viajeEnEstado('en_curso')]);
-    const caso = new RegistrarUbicacion(ubicaciones, viajes, () => 'ubi-1');
+    const emitidas: Ubicacion[] = [];
+    const caso = new RegistrarUbicacion(ubicaciones, viajes, () => 'ubi-1', {
+      emitirUbicacion(u) {
+        emitidas.push(u);
+      },
+    });
 
     const res = await caso.ejecutar(
       {
@@ -96,6 +101,8 @@ describe('RegistrarUbicacion (T-23, RF-24, RF-28, RF-40)', () => {
     expect(res.id).toBe('ubi-1');
     expect(res.latitud).toBe(-0.7856);
     expect(res.consentimientoOtorgado).toBe(true);
+    expect(emitidas).toHaveLength(1);
+    expect(emitidas[0].id).toBe('ubi-1');
   });
 
   it('rechaza si el conductor no dio consentimiento (RF-28)', async () => {
