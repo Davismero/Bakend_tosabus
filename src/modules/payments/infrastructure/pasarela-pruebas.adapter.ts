@@ -41,6 +41,13 @@ export class PasarelaPruebasAdapter implements PasarelaPagosPort {
   async verificarConfirmacion(
     solicitud: SolicitudConfirmacionPasarela,
   ): Promise<RespuestaConfirmacionPasarela> {
+    if (solicitud.firma === 'rechazar') {
+      return {
+        aprobado: false,
+        referenciaExterna: solicitud.referenciaExterna,
+        motivo: 'Pago rechazado por la pasarela (modo pruebas)',
+      };
+    }
     return {
       aprobado: true,
       referenciaExterna: solicitud.referenciaExterna,

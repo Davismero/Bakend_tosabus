@@ -11,6 +11,7 @@ import { DATABASE_PORT } from '../companies/infrastructure/tokens';
 import { PaymentsController } from './adapters/in/payments.controller';
 import { ConfirmarPago } from './application/confirmar-pago.use-case';
 import { IniciarPago } from './application/iniciar-pago.use-case';
+import { RegistrarFalloPago } from './application/registrar-fallo-pago.use-case';
 import { PagoRepository } from './domain/pago.repository';
 import { PasarelaPagosPort } from './domain/pasarela-pagos.port';
 import { PasarelaPruebasAdapter } from './infrastructure/pasarela-pruebas.adapter';
@@ -54,7 +55,21 @@ import { PAGO_REPOSITORY, PASARELA_PAGOS } from './infrastructure/tokens';
         pasarela: PasarelaPagosPort,
       ): ConfirmarPago => new ConfirmarPago(pagos, boletos, pasarela),
     },
+    {
+      provide: RegistrarFalloPago,
+      inject: [PAGO_REPOSITORY, BOLETO_REPOSITORY],
+      useFactory: (
+        pagos: PagoRepository,
+        boletos: BoletoRepository,
+      ): RegistrarFalloPago => new RegistrarFalloPago(pagos, boletos),
+    },
   ],
-  exports: [PAGO_REPOSITORY, PASARELA_PAGOS, IniciarPago, ConfirmarPago],
+  exports: [
+    PAGO_REPOSITORY,
+    PASARELA_PAGOS,
+    IniciarPago,
+    ConfirmarPago,
+    RegistrarFalloPago,
+  ],
 })
 export class PaymentsModule {}

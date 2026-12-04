@@ -189,15 +189,20 @@ describe('ConfirmarPago (T-29, RF-18, RF-40)', () => {
         };
       },
     };
-    const caso = new ConfirmarPago(
-      crearPagoRepoMemoria([pagoPendiente()]),
-      crearBoletoRepoMemoria([boletoReservado()]),
-      pasarela,
-    );
+    const pagos = crearPagoRepoMemoria([pagoPendiente()]);
+    const boletos = crearBoletoRepoMemoria([boletoReservado()]);
+    const caso = new ConfirmarPago(pagos, boletos, pasarela);
 
     await expect(
       caso.ejecutar({ pagoId: 'pago-1' }, contexto),
     ).rejects.toThrow(ConfirmacionPasarelaInvalida);
+
+    const pagoGuardado = await pagos.buscarPorId('comp-1', 'pago-1');
+    const boletoGuardado = await boletos.buscarPorId('comp-1', 'bol-1');
+    expect(pagoGuardado?.estadoActual).toBe('rechazado');
+    expect(pagoGuardado?.motivoRechazo).toBe('Firma inválida');
+    expect(boletoGuardado?.getEstado).toBe('reservado');
+    expect(boletoGuardado?.getCodigoQR).toBeUndefined();
   });
 
   it('rechaza si la reserva expiró antes de confirmar', async () => {

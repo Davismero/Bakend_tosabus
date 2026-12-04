@@ -32,12 +32,15 @@ import {
   PagoNoEncontrado,
 } from '../../application/errores-aplicacion';
 import { IniciarPago } from '../../application/iniciar-pago.use-case';
+import { RegistrarFalloPago } from '../../application/registrar-fallo-pago.use-case';
 import { ErrorDominioPago } from '../../domain/errores-dominio';
 import {
   ConfirmarPagoDto,
   IniciarPagoDto,
   PagoConfirmadoResponseDto,
   PagoIniciadoResponseDto,
+  PagoRechazadoResponseDto,
+  RegistrarFalloPagoDto,
 } from './payments.dto';
 
 type ContextoRequest = Request & { contexto?: ContextoSeguridad };
@@ -82,6 +85,7 @@ export class PaymentsController {
   constructor(
     private readonly iniciarPago: IniciarPago,
     private readonly confirmarPago: ConfirmarPago,
+    private readonly registrarFalloPago: RegistrarFalloPago,
   ) {}
 
   @Post('iniciar')
@@ -160,6 +164,44 @@ export class PaymentsController {
         codigoQR: resultado.boleto.getCodigoQR,
         referenciaExterna: resultado.pago.referenciaPasarela,
         idempotente: resultado.idempotente,
+      };
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
+  @Post('rechazar')
+  @Roles('pasajero', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Registra un pago rechazado o fallido sin emitir el boleto e informa si se puede reintentar (T-30, RF-19)',
+  })
+  @ApiCreatedResponse({ type: PagoRechazadoResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Faltan identificadores o el pago ya fue aprobado',
+  })
+  @ApiNotFoundResponse({ description: 'Pago o boleto no encontrado' })
+  async rechazar(
+    @Body() datos: RegistrarFalloPagoDto,
+    @Req() peticion: ContextoRequest,
+  ): Promise<PagoRechazadoResponseDto> {
+    if (!datos.pagoId && !datos.referenciaExterna) {
+      throw new BadRequestException(
+        'Debes enviar pagoId o referenciaExterna para registrar el rechazo',
+      );
+    }
+    try {
+      const resultado = await this.registrarFalloPago.ejecutar(
+        datos,
+        contextoDe(peticion),
+      );
+      return {
+        pagoId: resultado.pago.id,
+        boletoId: resultado.boleto.id,
+        estadoPago: resultado.pago.estadoActual,
+        estadoBoleto: resultado.boleto.getEstado,
+        motivo: resultado.motivo,
+        puedeReintentar: resultado.puedeReintentar,
       };
     } catch (error) {
       return traducirError(error);
