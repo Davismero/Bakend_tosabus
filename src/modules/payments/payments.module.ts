@@ -9,6 +9,7 @@ import { CompaniesModule } from '../companies/companies.module';
 import { DatabasePort } from '../companies/infrastructure/database';
 import { DATABASE_PORT } from '../companies/infrastructure/tokens';
 import { PaymentsController } from './adapters/in/payments.controller';
+import { ConfirmarPago } from './application/confirmar-pago.use-case';
 import { IniciarPago } from './application/iniciar-pago.use-case';
 import { PagoRepository } from './domain/pago.repository';
 import { PasarelaPagosPort } from './domain/pasarela-pagos.port';
@@ -44,7 +45,16 @@ import { PAGO_REPOSITORY, PASARELA_PAGOS } from './infrastructure/tokens';
         pasarela: PasarelaPagosPort,
       ): IniciarPago => new IniciarPago(pagos, boletos, pasarela),
     },
+    {
+      provide: ConfirmarPago,
+      inject: [PAGO_REPOSITORY, BOLETO_REPOSITORY, PASARELA_PAGOS],
+      useFactory: (
+        pagos: PagoRepository,
+        boletos: BoletoRepository,
+        pasarela: PasarelaPagosPort,
+      ): ConfirmarPago => new ConfirmarPago(pagos, boletos, pasarela),
+    },
   ],
-  exports: [PAGO_REPOSITORY, PASARELA_PAGOS, IniciarPago],
+  exports: [PAGO_REPOSITORY, PASARELA_PAGOS, IniciarPago, ConfirmarPago],
 })
 export class PaymentsModule {}

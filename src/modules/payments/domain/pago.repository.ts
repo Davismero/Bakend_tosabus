@@ -11,6 +11,11 @@ export interface PagoRepository {
     claveIdempotencia: string,
   ): Promise<Pago | null>;
 
+  buscarPorReferenciaExterna(
+    companyId: string,
+    referenciaExterna: string,
+  ): Promise<Pago | null>;
+
   buscarPorBoleto(companyId: string, boletoId: string): Promise<Pago[]>;
 
   guardar(pago: Pago): Promise<Pago>;

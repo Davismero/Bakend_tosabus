@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
   PasarelaPagosPort,
+  RespuestaConfirmacionPasarela,
   RespuestaInicioPasarela,
+  SolicitudConfirmacionPasarela,
   SolicitudPagoPasarela,
 } from '../domain/pasarela-pagos.port';
 
@@ -33,6 +35,15 @@ export class PasarelaPruebasAdapter implements PasarelaPagosPort {
       referenciaExterna,
       urlCheckout,
       modoPruebas: true,
+    };
+  }
+
+  async verificarConfirmacion(
+    solicitud: SolicitudConfirmacionPasarela,
+  ): Promise<RespuestaConfirmacionPasarela> {
+    return {
+      aprobado: true,
+      referenciaExterna: solicitud.referenciaExterna,
     };
   }
 }

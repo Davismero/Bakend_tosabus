@@ -27,6 +27,15 @@ function crearPagoRepoMemoria(): PagoRepository {
         ) ?? null
       );
     },
+    async buscarPorReferenciaExterna(companyId, referenciaExterna) {
+      return (
+        Array.from(mapa.values()).find(
+          (p) =>
+            p.companyId === companyId &&
+            p.referenciaPasarela === referenciaExterna,
+        ) ?? null
+      );
+    },
     async buscarPorBoleto(companyId, boletoId) {
       return Array.from(mapa.values()).filter(
         (p) => p.companyId === companyId && p.boletoId === boletoId,
@@ -112,10 +121,47 @@ describe('IniciarPago (T-28, RF-17, RF-22, RF-40)', () => {
     );
 
     expect(res.modoPruebas).toBe(true);
+    expect(res.idempotente).toBe(false);
     expect(res.urlCheckout).toContain('https://sandbox.tosabus.demo/pagar');
     expect(res.pago.proveedor).toBe('pasarela_pruebas');
     expect(res.pago.estadoActual).toBe('pendiente');
     expect(res.pago.referenciaPasarela).toMatch(/^TSB-TEST-/);
+  });
+
+  it('devuelve el mismo pago sin volver a cobrar si se repite la clave de idempotencia (T-29)', async () => {
+    const llamadasPasarela: string[] = [];
+    const base = new PasarelaPruebasAdapter();
+    const pasarela: PasarelaPagosPort = {
+      nombreProveedor: base.nombreProveedor,
+      modoPruebas: base.modoPruebas,
+      async iniciarPago(solicitud) {
+        llamadasPasarela.push(solicitud.claveIdempotencia);
+        return base.iniciarPago(solicitud);
+      },
+      verificarConfirmacion(solicitud) {
+        return base.verificarConfirmacion(solicitud);
+      },
+    };
+    const caso = new IniciarPago(
+      crearPagoRepoMemoria(),
+      crearBoletoRepoMemoria([reservaVigente()]),
+      pasarela,
+      () => 'pago-1',
+    );
+
+    const primero = await caso.ejecutar(
+      { boletoId: 'bol-1', monto: 2.5, claveIdempotencia: 'idem-reintento' },
+      contexto,
+    );
+    const segundo = await caso.ejecutar(
+      { boletoId: 'bol-1', monto: 2.5, claveIdempotencia: 'idem-reintento' },
+      contexto,
+    );
+
+    expect(primero.idempotente).toBe(false);
+    expect(segundo.idempotente).toBe(true);
+    expect(segundo.pago.id).toBe(primero.pago.id);
+    expect(llamadasPasarela).toHaveLength(1);
   });
 
   it('rechaza iniciar pago si el boleto pertenece a otra compañía (RF-40)', async () => {

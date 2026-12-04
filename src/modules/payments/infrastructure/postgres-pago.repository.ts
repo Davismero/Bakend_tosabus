@@ -73,6 +73,23 @@ export class PostgresPagoRepository implements PagoRepository {
     return res.filas[0] ? aEntidad(res.filas[0]) : null;
   }
 
+  async buscarPorReferenciaExterna(
+    companyId: string,
+    referenciaExterna: string,
+  ): Promise<Pago | null> {
+    const res = await this.base.enCompania(companyId, (tx) =>
+      tx.consulta<FilaPago>(
+        `SELECT id, company_id, boleto_id, pasajero_id, monto, moneda, estado,
+                proveedor, referencia_externa, clave_idempotencia, motivo_fallo,
+                creado_en, actualizado_en
+         FROM pagos
+         WHERE company_id = $1 AND referencia_externa = $2`,
+        [companyId, referenciaExterna],
+      ),
+    );
+    return res.filas[0] ? aEntidad(res.filas[0]) : null;
+  }
+
   async buscarPorBoleto(companyId: string, boletoId: string): Promise<Pago[]> {
     const res = await this.base.enCompania(companyId, (tx) =>
       tx.consulta<FilaPago>(

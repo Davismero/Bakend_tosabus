@@ -18,3 +18,17 @@ export class AccesoPagoDenegado extends Error {
     this.name = 'AccesoPagoDenegado';
   }
 }
+
+export class PagoNoEncontrado extends Error {
+  constructor() {
+    super('El pago solicitado no existe en esta compañía');
+    this.name = 'PagoNoEncontrado';
+  }
+}
+
+export class ConfirmacionPasarelaInvalida extends Error {
+  constructor(mensaje = 'La pasarela no confirmó el pago') {
+    super(mensaje);
+    this.name = 'ConfirmacionPasarelaInvalida';
+  }
+}

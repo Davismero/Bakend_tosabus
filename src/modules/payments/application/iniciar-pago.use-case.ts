@@ -20,10 +20,11 @@ export interface ResultadoIniciarPago {
   pago: Pago;
   urlCheckout: string;
   modoPruebas: boolean;
+  idempotente: boolean;
 }
 
 /**
- * Caso de uso para iniciar el pago de un boleto mediante el puerto de pasarela (T-28, RF-17, RF-22, RF-40).
+ * Caso de uso para iniciar el pago de un boleto mediante el puerto de pasarela (T-28, T-29, RF-17, RF-22, RF-40).
  */
 export class IniciarPago {
   constructor(
@@ -37,6 +38,26 @@ export class IniciarPago {
     entrada: EntradaIniciarPago,
     contexto: ContextoSeguridad,
   ): Promise<ResultadoIniciarPago> {
+    const claveExplicita = entrada.claveIdempotencia?.trim();
+    if (claveExplicita) {
+      const existente = await this.pagos.buscarPorIdempotencia(
+        contexto.companyId,
+        claveExplicita,
+      );
+      if (existente) {
+        return {
+          pago: existente,
+          urlCheckout: `https://sandbox.tosabus.demo/pagar?ref=${encodeURIComponent(
+            existente.referenciaPasarela,
+          )}&monto=${existente.monto.toFixed(2)}&moneda=${encodeURIComponent(
+            existente.moneda,
+          )}`,
+          modoPruebas: this.pasarela.modoPruebas,
+          idempotente: true,
+        };
+      }
+    }
+
     const boleto = await this.boletos.buscarPorId(
       contexto.companyId,
       entrada.boletoId,
@@ -50,7 +71,7 @@ export class IniciarPago {
     }
 
     const claveIdempotencia =
-      entrada.claveIdempotencia?.trim() || `pago-${boleto.id}-${this.generarId()}`;
+      claveExplicita || `pago-${boleto.id}-${this.generarId()}`;
     const pagoId = this.generarId();
 
     const respuestaPasarela = await this.pasarela.iniciarPago({
@@ -81,6 +102,7 @@ export class IniciarPago {
       pago: guardado,
       urlCheckout: respuestaPasarela.urlCheckout,
       modoPruebas: respuestaPasarela.modoPruebas,
+      idempotente: false,
     };
   }
 }

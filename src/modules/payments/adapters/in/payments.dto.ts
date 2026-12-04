@@ -80,6 +80,60 @@ export class PagoIniciadoResponseDto {
   @ApiProperty()
   modoPruebas!: boolean;
 
+  @ApiProperty()
+  idempotente!: boolean;
+
   @ApiProperty({ type: String })
   creadoEn!: Date;
+}
+
+export class ConfirmarPagoDto {
+  @ApiPropertyOptional({
+    example: '55555555-5555-4555-8555-555555555501',
+    description: 'ID del intento de pago (opcional si se envía referenciaExterna)',
+  })
+  @IsOptional()
+  @IsString()
+  @IsUUID('4')
+  pagoId?: string;
+
+  @ApiPropertyOptional({
+    example: 'TSB-TEST-ABCDEF123456',
+    description: 'Referencia externa entregada por la pasarela',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  referenciaExterna?: string;
+
+  @ApiPropertyOptional({
+    example: 'firma-sandbox-demo',
+    description: 'Firma o token de verificación enviado por la pasarela',
+  })
+  @IsOptional()
+  @IsString()
+  firma?: string;
+}
+
+export class PagoConfirmadoResponseDto {
+  @ApiProperty()
+  pagoId!: string;
+
+  @ApiProperty()
+  boletoId!: string;
+
+  @ApiProperty()
+  estadoPago!: string;
+
+  @ApiProperty()
+  estadoBoleto!: string;
+
+  @ApiPropertyOptional()
+  codigoQR?: string;
+
+  @ApiProperty()
+  referenciaExterna!: string;
+
+  @ApiProperty()
+  idempotente!: boolean;
 }
