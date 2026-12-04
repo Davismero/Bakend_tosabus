@@ -6,6 +6,7 @@ import { CompaniesModule } from '../companies/companies.module';
 import { DatabasePort } from '../companies/infrastructure/database';
 import { DATABASE_PORT } from '../companies/infrastructure/tokens';
 import { BoletosController } from './adapters/in/boletos.controller';
+import { CancelarReserva } from './application/cancelar-reserva.use-case';
 import { CrearReserva, ttlReservaMinutos } from './application/crear-reserva.use-case';
 import { ExpirarReservas } from './application/expirar-reservas.use-case';
 import { ListarBoletos } from './application/listar-boletos.use-case';
@@ -66,6 +67,12 @@ import { BOLETO_REPOSITORY } from './infrastructure/tokens';
       inject: [BOLETO_REPOSITORY],
       useFactory: (repositorio: BoletoRepository): ValidarQR =>
         new ValidarQR(repositorio),
+    },
+    {
+      provide: CancelarReserva,
+      inject: [BOLETO_REPOSITORY],
+      useFactory: (repositorio: BoletoRepository): CancelarReserva =>
+        new CancelarReserva(repositorio),
     },
   ],
   exports: [BOLETO_REPOSITORY, ValidarQR],

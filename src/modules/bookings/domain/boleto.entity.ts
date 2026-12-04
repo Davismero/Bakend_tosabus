@@ -159,13 +159,16 @@ export class Boleto {
     this.fechaUso = new Date();
   }
 
-  /** Cancelar el boleto. */
+  /** Cancelar el boleto y liberar el asiento (T-18, RF-14). */
   cancelar(): void {
     if (this.estado === 'usado') {
       throw new ErrorDominioBoleto('No se puede cancelar un boleto ya usado');
     }
     if (this.estado === 'cancelado') {
       throw new ErrorDominioBoleto('El boleto ya está cancelado');
+    }
+    if (this.estado === 'expirado') {
+      throw new ErrorDominioBoleto('No se puede cancelar una reserva expirada');
     }
     this.estado = 'cancelado';
   }
