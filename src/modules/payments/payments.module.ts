@@ -1,0 +1,50 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
+import { JwtAuthGuard } from '../auth/adapters/in/jwt-auth.guard';
+import { RolesGuard } from '../auth/adapters/in/roles.guard';
+import { BookingsModule } from '../bookings/bookings.module';
+import { BoletoRepository } from '../bookings/domain/boleto.repository';
+import { BOLETO_REPOSITORY } from '../bookings/infrastructure/tokens';
+import { CompaniesModule } from '../companies/companies.module';
+import { DatabasePort } from '../companies/infrastructure/database';
+import { DATABASE_PORT } from '../companies/infrastructure/tokens';
+import { PaymentsController } from './adapters/in/payments.controller';
+import { IniciarPago } from './application/iniciar-pago.use-case';
+import { PagoRepository } from './domain/pago.repository';
+import { PasarelaPagosPort } from './domain/pasarela-pagos.port';
+import { PasarelaPruebasAdapter } from './infrastructure/pasarela-pruebas.adapter';
+import { PostgresPagoRepository } from './infrastructure/postgres-pago.repository';
+import { PAGO_REPOSITORY, PASARELA_PAGOS } from './infrastructure/tokens';
+
+/**
+ * Módulo payments (T-28, RF-17, RF-22, RF-40).
+ */
+@Module({
+  imports: [CompaniesModule, AuthModule, BookingsModule],
+  controllers: [PaymentsController],
+  providers: [
+    JwtAuthGuard,
+    RolesGuard,
+    {
+      provide: PAGO_REPOSITORY,
+      inject: [DATABASE_PORT],
+      useFactory: (base: DatabasePort): PagoRepository =>
+        new PostgresPagoRepository(base),
+    },
+    {
+      provide: PASARELA_PAGOS,
+      useFactory: (): PasarelaPagosPort => new PasarelaPruebasAdapter(),
+    },
+    {
+      provide: IniciarPago,
+      inject: [PAGO_REPOSITORY, BOLETO_REPOSITORY, PASARELA_PAGOS],
+      useFactory: (
+        pagos: PagoRepository,
+        boletos: BoletoRepository,
+        pasarela: PasarelaPagosPort,
+      ): IniciarPago => new IniciarPago(pagos, boletos, pasarela),
+    },
+  ],
+  exports: [PAGO_REPOSITORY, PASARELA_PAGOS, IniciarPago],
+})
+export class PaymentsModule {}

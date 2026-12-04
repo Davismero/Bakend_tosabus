@@ -9,6 +9,7 @@ import { RoutesModule } from './modules/routes/routes.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 import { TripsModule } from './modules/trips/trips.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
 
 @Module({
@@ -27,6 +28,7 @@ import { TrackingModule } from './modules/tracking/tracking.module';
     TripsModule,
     BookingsModule,
     TrackingModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
 })

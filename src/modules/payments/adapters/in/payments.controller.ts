@@ -1,0 +1,108 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  NotFoundException,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { Request } from 'express';
+import { JwtAuthGuard } from '../../../auth/adapters/in/jwt-auth.guard';
+import { Roles, RolesGuard } from '../../../auth/adapters/in/roles.guard';
+import { ContextoSeguridad } from '../../../companies/application/contexto-seguridad';
+import {
+  AccesoPagoDenegado,
+  BoletoNoPagable,
+  BoletoPagoNoEncontrado,
+} from '../../application/errores-aplicacion';
+import { IniciarPago } from '../../application/iniciar-pago.use-case';
+import { ErrorDominioPago } from '../../domain/errores-dominio';
+import { IniciarPagoDto, PagoIniciadoResponseDto } from './payments.dto';
+
+type ContextoRequest = Request & { contexto?: ContextoSeguridad };
+
+function contextoDe(peticion: ContextoRequest): ContextoSeguridad {
+  if (!peticion.contexto) {
+    throw new BadRequestException('No se pudo identificar al solicitante');
+  }
+  return peticion.contexto;
+}
+
+function traducirError(error: unknown): never {
+  if (error instanceof AccesoPagoDenegado) {
+    throw new ForbiddenException(error.message);
+  }
+  if (error instanceof BoletoPagoNoEncontrado) {
+    throw new NotFoundException(error.message);
+  }
+  if (error instanceof BoletoNoPagable) {
+    throw new ConflictException(error.message);
+  }
+  if (error instanceof ErrorDominioPago) {
+    throw new BadRequestException(error.message);
+  }
+  throw error;
+}
+
+/**
+ * Adaptador REST para pagos detrás de puerto de pasarela en modo de pruebas (T-28, RF-17, RF-22, RF-40).
+ */
+@ApiTags('payments')
+@ApiBearerAuth()
+@Controller('payments')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class PaymentsController {
+  constructor(private readonly iniciarPago: IniciarPago) {}
+
+  @Post('iniciar')
+  @Roles('pasajero', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Inicia un intento de pago en modo de pruebas sin almacenar datos de tarjeta (T-28, RF-17, RF-22)',
+  })
+  @ApiCreatedResponse({ type: PagoIniciadoResponseDto })
+  @ApiBadRequestResponse({ description: 'Datos inválidos o monto no válido' })
+  @ApiForbiddenResponse({ description: 'No tienes permiso para pagar este boleto' })
+  @ApiNotFoundResponse({ description: 'Boleto no encontrado' })
+  @ApiConflictResponse({ description: 'La reserva no está vigente o ya fue pagada' })
+  async iniciar(
+    @Body() datos: IniciarPagoDto,
+    @Req() peticion: ContextoRequest,
+  ): Promise<PagoIniciadoResponseDto> {
+    try {
+      const resultado = await this.iniciarPago.ejecutar(
+        datos,
+        contextoDe(peticion),
+      );
+      return {
+        id: resultado.pago.id,
+        boletoId: resultado.pago.boletoId,
+        pasajeroId: resultado.pago.pasajeroId,
+        monto: resultado.pago.monto,
+        moneda: resultado.pago.moneda,
+        estado: resultado.pago.estadoActual,
+        proveedor: resultado.pago.proveedor,
+        referenciaExterna: resultado.pago.referenciaPasarela,
+        claveIdempotencia: resultado.pago.claveIdempotencia,
+        urlCheckout: resultado.urlCheckout,
+        modoPruebas: resultado.modoPruebas,
+        creadoEn: resultado.pago.creadoEn,
+      };
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+}
