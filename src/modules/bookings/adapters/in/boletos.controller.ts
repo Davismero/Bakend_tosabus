@@ -28,12 +28,14 @@ import { Request } from 'express';
 import { JwtAuthGuard } from '../../../auth/adapters/in/jwt-auth.guard';
 import { Roles, RolesGuard } from '../../../auth/adapters/in/roles.guard';
 import { ContextoSeguridad } from '../../../companies/application/contexto-seguridad';
+import { CancelarReserva } from '../../application/cancelar-reserva.use-case';
 import { CrearReserva } from '../../application/crear-reserva.use-case';
 import { ExpirarReservas } from '../../application/expirar-reservas.use-case';
 import { ListarBoletos } from '../../application/listar-boletos.use-case';
 import { ObtenerBoleto } from '../../application/obtener-boleto.use-case';
 import { ValidarQR } from '../../application/validar-qr.use-case';
 import { Boleto } from '../../domain/boleto.entity';
+import { ErrorDominioBoleto } from '../../domain/errores-dominio';
 import {
   AsientoOcupado,
   BoletoNoEncontrado,
@@ -74,7 +76,11 @@ function traducirError(error: unknown): never {
   if (error instanceof BoletoNoEncontrado) {
     throw new NotFoundException(error.message);
   }
-  if (error instanceof BoletoQRInvalido || error instanceof ViajeNoCoincide) {
+  if (
+    error instanceof BoletoQRInvalido ||
+    error instanceof ViajeNoCoincide ||
+    error instanceof ErrorDominioBoleto
+  ) {
     throw new BadRequestException(error.message);
   }
   if (error instanceof AsientoOcupado) {
@@ -99,6 +105,7 @@ export class BoletosController {
     private readonly obtenerBoleto: ObtenerBoleto,
     private readonly validarQrCaso: ValidarQR,
     private readonly expirarReservas: ExpirarReservas,
+    private readonly cancelarReserva: CancelarReserva,
   ) {}
 
   @Post()
@@ -161,6 +168,32 @@ export class BoletosController {
       return aRespuesta(
         await this.obtenerBoleto.ejecutar(id, contextoDe(peticion)),
       );
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
+  @Post(':id/cancelar')
+  @Roles('pasajero', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary: 'Cancela una reserva y libera el asiento (T-18, RF-14)',
+  })
+  @ApiOkResponse({ type: BoletoResponseDto })
+  @ApiBadRequestResponse({
+    description: 'El boleto no puede cancelarse en su estado actual',
+  })
+  @ApiNotFoundResponse({ description: 'Boleto no encontrado' })
+  @ApiForbiddenResponse({ description: 'Rol no autorizado' })
+  async cancelar(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Req() peticion: ContextoRequest,
+  ): Promise<BoletoResponseDto> {
+    try {
+      const boleto = await this.cancelarReserva.ejecutar(
+        id,
+        contextoDe(peticion),
+      );
+      return aRespuesta(boleto);
     } catch (error) {
       return traducirError(error);
     }
