@@ -1,0 +1,173 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { Request } from 'express';
+import { ContextoSeguridad } from '../../../companies/application/contexto-seguridad';
+import { CerrarSesion } from '../../application/cerrar-sesion.use-case';
+import {
+  CredencialesInvalidas,
+  RefreshInvalido,
+  TokenInvalido,
+} from '../../application/errores-aplicacion';
+import { IniciarSesion } from '../../application/iniciar-sesion.use-case';
+import { RenovarToken } from '../../application/renovar-token.use-case';
+import {
+  IniciarSesionDto,
+  LogoutDto,
+  RefreshTokenDto,
+  SesionResponseDto,
+} from './dto';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { Roles, RolesGuard } from './roles.guard';
+import { RegistroContexto } from './registro-contexto';
+
+/**
+ * Endpoints de sesión (T-05, RF-02). El login es público, pero el `companyId`
+ * y el `rol` de los claims salen de la fila del usuario en la base de datos;
+ * el cliente nunca los envía (RF-40).
+ */
+@ApiTags('auth')
+@Controller('auth')
+export class AuthSesionController {
+  constructor(
+    private readonly iniciarSesion: IniciarSesion,
+    private readonly renovarToken: RenovarToken,
+    private readonly cerrarSesion: CerrarSesion,
+    private readonly contexto: RegistroContexto,
+  ) {}
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Inicia sesión con correo y contraseña y devuelve access + refresh (RF-02)',
+  })
+  @ApiOkResponse({ description: 'Sesión iniciada', type: SesionResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Credenciales inválidas o usuario inactivo' })
+  @ApiBadRequestResponse({ description: 'Datos inválidos' })
+  async login(@Body() datos: IniciarSesionDto): Promise<SesionResponseDto> {
+    const companyId = this.contexto.obtenerPublico().companyId;
+    try {
+      const resultado = await this.iniciarSesion.ejecutar({
+        correo: datos.correo,
+        contrasena: datos.contrasena,
+        companyId,
+      });
+      return aRespuesta(resultado);
+    } catch (error) {
+      this.lanzarHttp(error);
+      throw error;
+    }
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Renueva el access token con un refresh token vigente (RF-02)',
+  })
+  @ApiOkResponse({ description: 'Sesión renovada', type: SesionResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Token de renovación inválido o expirado' })
+  async refresh(@Body() datos: RefreshTokenDto): Promise<SesionResponseDto> {
+    try {
+      const resultado = await this.renovarToken.ejecutar({
+        refreshToken: datos.refreshToken,
+      });
+      return aRespuesta(resultado);
+    } catch (error) {
+      this.lanzarHttp(error);
+      throw error;
+    }
+  }
+
+  @Post('logout')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @ApiOperation({
+    summary: 'Cierra la sesión y revoca el refresh token (RF-02)',
+  })
+  @ApiOkResponse({ description: 'Sesión cerrada' })
+  @ApiUnauthorizedResponse({ description: 'Token de acceso inválido o expirado' })
+  async logout(
+    @Req() peticion: Request,
+    @Body() datos?: LogoutDto,
+  ): Promise<{ mensaje: string }> {
+    const cabecera = peticion.headers.authorization;
+    const accessToken = cabecera?.slice('Bearer '.length).trim() ?? '';
+    try {
+      await this.cerrarSesion.ejecutar({
+        accessToken,
+        refreshToken: datos?.refreshToken,
+      });
+      return { mensaje: 'Sesión cerrada correctamente' };
+    } catch (error) {
+      this.lanzarHttp(error);
+      throw error;
+    }
+  }
+
+  /**
+   * Endpoint protegido de ejemplo para verificar los guards JWT y de roles
+   * (RF-02). Las pantallas por rol se implementan en la app y el panel en
+   * tareas posteriores; aquí se demuestra que el servidor valida el rol.
+   */
+  @Get('perfil-sesion')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('pasajero', 'conductor', 'administrador', 'superadministrador')
+  @ApiOperation({ summary: 'Devuelve el contexto de seguridad del token (RF-02)' })
+  @ApiOkResponse({ description: 'Contexto del usuario autenticado' })
+  @ApiUnauthorizedResponse({ description: 'Token inválido o expirado' })
+  perfilSesion(
+    @Req() peticion: Request,
+  ): { companyId: string; rol: ContextoSeguridad['rol'] } {
+    const contexto = (peticion as Request & { contexto?: ContextoSeguridad })
+      .contexto;
+    if (!contexto) {
+      throw new UnauthorizedException('No hay contexto de seguridad');
+    }
+    return { companyId: contexto.companyId, rol: contexto.rol };
+  }
+
+  private lanzarHttp(error: unknown): never {
+    if (
+      error instanceof CredencialesInvalidas ||
+      error instanceof TokenInvalido ||
+      error instanceof RefreshInvalido
+    ) {
+      throw new UnauthorizedException(error.message);
+    }
+    throw error;
+  }
+}
+
+function aRespuesta(resultado: {
+  accessToken: string;
+  refreshToken: string;
+  rol: ContextoSeguridad['rol'];
+  companyId: string;
+  expiraEn: Date;
+}): SesionResponseDto {
+  return {
+    accessToken: resultado.accessToken,
+    refreshToken: resultado.refreshToken,
+    rol: resultado.rol,
+    companyId: resultado.companyId,
+    expiraEn: resultado.expiraEn,
+  };
+}
