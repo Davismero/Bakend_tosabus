@@ -22,3 +22,17 @@ export class ViajeTrackingNoEncontrado extends Error {
     this.name = 'ViajeTrackingNoEncontrado';
   }
 }
+
+export class ParadaTrackingNoEncontrada extends Error {
+  constructor() {
+    super('La parada no pertenece a la ruta del viaje');
+    this.name = 'ParadaTrackingNoEncontrada';
+  }
+}
+
+export class UbicacionNoDisponible extends Error {
+  constructor() {
+    super('Aún no hay ubicación registrada para este viaje');
+    this.name = 'UbicacionNoDisponible';
+  }
+}

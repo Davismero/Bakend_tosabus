@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -27,13 +28,21 @@ import { Roles, RolesGuard } from '../../../auth/adapters/in/roles.guard';
 import { ContextoSeguridad } from '../../../companies/application/contexto-seguridad';
 import {
   ConsentimientoRequerido,
+  ParadaTrackingNoEncontrada,
+  UbicacionNoDisponible,
   ViajeNoEnCurso,
   ViajeTrackingNoEncontrado,
 } from '../../application/errores-aplicacion';
+import { EstimarLlegadaParada } from '../../application/estimar-llegada.use-case';
 import { ObtenerUbicacionActual } from '../../application/obtener-ubicacion-actual.use-case';
 import { RegistrarUbicacion } from '../../application/registrar-ubicacion.use-case';
 import { ErrorDominioUbicacion, Ubicacion } from '../../domain/ubicacion.entity';
-import { RegistrarUbicacionDto, UbicacionResponseDto } from './tracking.dto';
+import {
+  EstimacionLlegadaResponseDto,
+  EstimarLlegadaQueryDto,
+  RegistrarUbicacionDto,
+  UbicacionResponseDto,
+} from './tracking.dto';
 
 type ContextoRequest = Request & { contexto?: ContextoSeguridad };
 
@@ -61,7 +70,11 @@ function traducirError(error: unknown): never {
   if (error instanceof ConsentimientoRequerido) {
     throw new ForbiddenException(error.message);
   }
-  if (error instanceof ViajeTrackingNoEncontrado) {
+  if (
+    error instanceof ViajeTrackingNoEncontrado ||
+    error instanceof ParadaTrackingNoEncontrada ||
+    error instanceof UbicacionNoDisponible
+  ) {
     throw new NotFoundException(error.message);
   }
   if (
@@ -84,6 +97,7 @@ export class TrackingController {
   constructor(
     private readonly registrarUbicacion: RegistrarUbicacion,
     private readonly obtenerUbicacionActual: ObtenerUbicacionActual,
+    private readonly estimarLlegadaParada: EstimarLlegadaParada,
   ) {}
 
   @Post('ubicaciones')
@@ -136,5 +150,30 @@ export class TrackingController {
       );
     }
     return aRespuesta(ubicacion);
+  }
+
+  @Get('viajes/:viajeId/eta')
+  @Roles('pasajero', 'conductor', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary: 'Estima el tiempo de llegada del bus a una parada (T-26, RF-26)',
+  })
+  @ApiOkResponse({ type: EstimacionLlegadaResponseDto })
+  @ApiNotFoundResponse({
+    description: 'Viaje, parada o ubicación no disponible',
+  })
+  async estimarLlegada(
+    @Param('viajeId', new ParseUUIDPipe({ version: '4' })) viajeId: string,
+    @Query() query: EstimarLlegadaQueryDto,
+    @Req() peticion: ContextoRequest,
+  ): Promise<EstimacionLlegadaResponseDto> {
+    try {
+      return await this.estimarLlegadaParada.ejecutar(
+        viajeId,
+        query.paradaId,
+        contextoDe(peticion),
+      );
+    } catch (error) {
+      return traducirError(error);
+    }
   }
 }
