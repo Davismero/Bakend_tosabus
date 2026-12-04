@@ -8,16 +8,18 @@ import {
   ViajeNoEnCurso,
   ViajeTrackingNoEncontrado,
 } from './errores-aplicacion';
+import { UbicacionBroadcaster } from './ubicacion-broadcaster';
 
 /**
- * Caso de uso para registrar la ubicación GPS del conductor (T-23, RF-24, RF-28).
- * Exige consentimiento explícito y que el viaje esté en estado `en_curso`.
+ * Caso de uso para registrar la ubicación GPS del conductor (T-23, T-24, RF-24, RF-25, RF-28).
+ * Exige consentimiento explícito, que el viaje esté en estado `en_curso` y retransmite por WebSocket.
  */
 export class RegistrarUbicacion {
   constructor(
     private readonly ubicaciones: UbicacionRepository,
     private readonly viajes: ViajeRepository,
     private readonly generarId: () => string = () => randomUUID(),
+    private readonly broadcaster?: UbicacionBroadcaster,
   ) {}
 
   async ejecutar(
@@ -57,6 +59,8 @@ export class RegistrarUbicacion {
       velocidadKmh: datos.velocidadKmh,
     });
 
-    return this.ubicaciones.registrar(ubicacion);
+    const guardada = await this.ubicaciones.registrar(ubicacion);
+    this.broadcaster?.emitirUbicacion(guardada);
+    return guardada;
   }
 }

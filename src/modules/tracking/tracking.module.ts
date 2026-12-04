@@ -9,14 +9,19 @@ import { ViajeRepository } from '../trips/domain/viaje.repository';
 import { VIAJE_REPOSITORY } from '../trips/infrastructure/tokens';
 import { TripsModule } from '../trips/trips.module';
 import { TrackingController } from './adapters/in/tracking.controller';
+import { TrackingGateway } from './adapters/in/tracking.gateway';
 import { ObtenerUbicacionActual } from './application/obtener-ubicacion-actual.use-case';
 import { RegistrarUbicacion } from './application/registrar-ubicacion.use-case';
+import { UbicacionBroadcaster } from './application/ubicacion-broadcaster';
 import { UbicacionRepository } from './domain/ubicacion.repository';
 import { PostgresUbicacionRepository } from './infrastructure/postgres-ubicacion.repository';
-import { UBICACION_REPOSITORY } from './infrastructure/tokens';
+import {
+  UBICACION_BROADCASTER,
+  UBICACION_REPOSITORY,
+} from './infrastructure/tokens';
 
 /**
- * Módulo tracking (T-23, RF-24, RF-28, RF-40).
+ * Módulo tracking (T-23, T-24, RF-24, RF-25, RF-28, RF-40).
  */
 @Module({
   imports: [CompaniesModule, AuthModule, TripsModule],
@@ -24,6 +29,11 @@ import { UBICACION_REPOSITORY } from './infrastructure/tokens';
   providers: [
     JwtAuthGuard,
     RolesGuard,
+    TrackingGateway,
+    {
+      provide: UBICACION_BROADCASTER,
+      useExisting: TrackingGateway,
+    },
     {
       provide: UBICACION_REPOSITORY,
       inject: [DATABASE_PORT],
@@ -32,11 +42,13 @@ import { UBICACION_REPOSITORY } from './infrastructure/tokens';
     },
     {
       provide: RegistrarUbicacion,
-      inject: [UBICACION_REPOSITORY, VIAJE_REPOSITORY],
+      inject: [UBICACION_REPOSITORY, VIAJE_REPOSITORY, UBICACION_BROADCASTER],
       useFactory: (
         ubicaciones: UbicacionRepository,
         viajes: ViajeRepository,
-      ): RegistrarUbicacion => new RegistrarUbicacion(ubicaciones, viajes),
+        broadcaster: UbicacionBroadcaster,
+      ): RegistrarUbicacion =>
+        new RegistrarUbicacion(ubicaciones, viajes, undefined, broadcaster),
     },
     {
       provide: ObtenerUbicacionActual,
@@ -46,6 +58,11 @@ import { UBICACION_REPOSITORY } from './infrastructure/tokens';
       ): ObtenerUbicacionActual => new ObtenerUbicacionActual(ubicaciones),
     },
   ],
-  exports: [UBICACION_REPOSITORY, RegistrarUbicacion, ObtenerUbicacionActual],
+  exports: [
+    UBICACION_REPOSITORY,
+    UBICACION_BROADCASTER,
+    RegistrarUbicacion,
+    ObtenerUbicacionActual,
+  ],
 })
 export class TrackingModule {}
