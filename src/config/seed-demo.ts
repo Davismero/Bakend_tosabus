@@ -90,13 +90,13 @@ export const DATOS_DEMO_TOSABUS = {
     {
       id: '55555555-5555-4555-8555-555555555001',
       placa: 'MAA-1001',
-      numeroUnidad: '01',
+      modelo: 'Hino AK 2024',
       capacidad: 40,
     },
     {
       id: '55555555-5555-4555-8555-555555555002',
       placa: 'MAA-1002',
-      numeroUnidad: '02',
+      modelo: 'Mercedes-Benz OF 1721',
       capacidad: 40,
     },
   ],
@@ -113,13 +113,14 @@ export async function sembrarDemo(url: string): Promise<void> {
 
   try {
     await base.sinContexto(
-      `INSERT INTO companias (id, nombre, slug, activa)
-       VALUES ($1, $2, $3, true)
+      `INSERT INTO companias (id, nombre, slug, administrador_id, activa)
+       VALUES ($1, $2, $3, $4, true)
        ON CONFLICT (id) DO NOTHING`,
       [
         DATOS_DEMO_TOSABUS.compania.id,
         DATOS_DEMO_TOSABUS.compania.nombre,
         DATOS_DEMO_TOSABUS.compania.slug,
+        DATOS_DEMO_TOSABUS.usuarios[0].id,
       ],
     );
 
@@ -165,10 +166,10 @@ export async function sembrarDemo(url: string): Promise<void> {
     for (const b of DATOS_DEMO_TOSABUS.buses) {
       await base.conContexto(
         COMPANIA_DEMO_ID,
-        `INSERT INTO buses (id, company_id, placa, numero_unidad, capacidad, activo)
+        `INSERT INTO buses (id, company_id, placa, modelo, capacidad, activo)
          VALUES ($1, $2, $3, $4, $5, true)
          ON CONFLICT (id) DO NOTHING`,
-        [b.id, COMPANIA_DEMO_ID, b.placa, b.numeroUnidad, b.capacidad],
+        [b.id, COMPANIA_DEMO_ID, b.placa, b.modelo, b.capacidad],
       );
     }
   } finally {
