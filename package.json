@@ -22,7 +22,9 @@
     "test:e2e": "jest --config jest-e2e.config.js",
     "db:migrate": "ts-node src/modules/companies/infrastructure/migrate.ts",
     "db:migrate:all": "ts-node src/modules/companies/infrastructure/migrate.ts",
-    "db:migrate:prod": "node dist/modules/companies/infrastructure/migrate.js"
+    "db:migrate:prod": "node dist/modules/companies/infrastructure/migrate.js",
+    "db:seed": "ts-node src/config/seed-demo.ts",
+    "db:seed:prod": "node dist/config/seed-demo.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
