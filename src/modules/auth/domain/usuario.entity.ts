@@ -33,6 +33,8 @@ export interface DatosUsuario {
   hashContrasena: string;
   companyId: string;
   rol: RolUsuario;
+  nombre?: string;
+  telefono?: string;
   activo?: boolean;
   creadoEn?: Date;
 }
@@ -41,11 +43,13 @@ export class Usuario {
   private constructor(
     readonly id: string,
     readonly correo: string,
-    readonly hashContrasena: string,
+    private hashContrasenaActual: string,
     readonly companyId: string,
     readonly rol: RolUsuario,
     private activo: boolean,
     readonly creadoEn: Date,
+    private nombre?: string,
+    private telefono?: string,
   ) {}
 
   /**
@@ -73,6 +77,8 @@ export class Usuario {
       datos.rol,
       datos.activo ?? true,
       datos.creadoEn ?? new Date(),
+      datos.nombre?.trim() || undefined,
+      datos.telefono?.trim() || undefined,
     );
   }
 
@@ -86,7 +92,44 @@ export class Usuario {
       datos.rol,
       datos.activo,
       datos.creadoEn ?? new Date(),
+      datos.nombre,
+      datos.telefono,
     );
+  }
+
+  get hashContrasena(): string {
+    return this.hashContrasenaActual;
+  }
+
+  get nombreUsuario(): string | undefined {
+    return this.nombre;
+  }
+
+  get telefonoUsuario(): string | undefined {
+    return this.telefono;
+  }
+
+  /** Actualiza los datos editables del perfil del usuario (T-40, RF-04). */
+  actualizarPerfil(datos: { nombre?: string; telefono?: string }): void {
+    if (datos.nombre !== undefined) {
+      const limpio = datos.nombre.trim();
+      if (limpio.length === 0) {
+        throw new ErrorDominioUsuario('El nombre no puede estar vacío');
+      }
+      this.nombre = limpio;
+    }
+    if (datos.telefono !== undefined) {
+      const limpio = datos.telefono.trim();
+      this.telefono = limpio.length > 0 ? limpio : undefined;
+    }
+  }
+
+  /** Reemplaza el hash de la contraseña tras recuperación o cambio (T-39, RF-03). */
+  cambiarHashContrasena(nuevoHash: string): void {
+    if (typeof nuevoHash !== 'string' || nuevoHash.trim().length === 0) {
+      throw new ErrorDominioUsuario('El hash de la contraseña es obligatorio');
+    }
+    this.hashContrasenaActual = nuevoHash;
   }
 
   get estaActivo(): boolean {

@@ -7,6 +7,8 @@ import { Usuario } from './usuario.entity';
  */
 export interface UserRepository {
   guardar(usuario: Usuario): Promise<Usuario>;
+  buscarPorId(id: string, companyId: string): Promise<Usuario | null>;
   buscarPorCorreo(correo: string, companyId: string): Promise<Usuario | null>;
   existeCorreo(correo: string, companyId: string): Promise<boolean>;
+  actualizar(usuario: Usuario): Promise<Usuario | null>;
 }

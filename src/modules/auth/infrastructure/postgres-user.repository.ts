@@ -8,6 +8,8 @@ interface FilaUsuario {
   hash_contraseña: string;
   company_id: string;
   rol: Usuario['rol'];
+  nombre: string | null;
+  telefono: string | null;
   activo: boolean;
   creado_en: Date;
 }
@@ -28,19 +30,32 @@ export class PostgresUserRepository implements UserRepository {
     const filas = await this.baseDeDatos.conContexto<FilaUsuario>(
       this.companyId,
       `INSERT INTO usuarios
-         (id, correo, hash_contraseña, company_id, rol, activo)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, correo, hash_contraseña, company_id, rol, activo, creado_en`,
+         (id, correo, hash_contraseña, company_id, rol, nombre, telefono, activo)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, correo, hash_contraseña, company_id, rol, nombre, telefono, activo, creado_en`,
       [
         usuario.id,
         usuario.correo,
         usuario.hashContrasena,
         usuario.companyId,
         usuario.rol,
+        usuario.nombreUsuario ?? null,
+        usuario.telefonoUsuario ?? null,
         usuario.estaActivo,
       ],
     );
     return aDominio(filas[0]);
+  }
+
+  async buscarPorId(id: string, companyId: string): Promise<Usuario | null> {
+    const filas = await this.baseDeDatos.conContexto<FilaUsuario>(
+      this.companyId,
+      `SELECT id, correo, hash_contraseña, company_id, rol, nombre, telefono, activo, creado_en
+         FROM usuarios
+        WHERE company_id = $1 AND id = $2`,
+      [companyId, id],
+    );
+    return filas.length > 0 ? aDominio(filas[0]) : null;
   }
 
   async buscarPorCorreo(
@@ -49,7 +64,7 @@ export class PostgresUserRepository implements UserRepository {
   ): Promise<Usuario | null> {
     const filas = await this.baseDeDatos.conContexto<FilaUsuario>(
       this.companyId,
-      `SELECT id, correo, hash_contraseña, company_id, rol, activo, creado_en
+      `SELECT id, correo, hash_contraseña, company_id, rol, nombre, telefono, activo, creado_en
          FROM usuarios
         WHERE company_id = $1 AND lower(correo) = lower($2)`,
       [companyId, correo.trim()],
@@ -68,6 +83,26 @@ export class PostgresUserRepository implements UserRepository {
     );
     return filas[0]?.existe === true;
   }
+
+  async actualizar(usuario: Usuario): Promise<Usuario | null> {
+    const filas = await this.baseDeDatos.conContexto<FilaUsuario>(
+      this.companyId,
+      `UPDATE usuarios
+          SET hash_contraseña = $3,
+              nombre = $4,
+              telefono = $5
+        WHERE company_id = $1 AND id = $2
+        RETURNING id, correo, hash_contraseña, company_id, rol, nombre, telefono, activo, creado_en`,
+      [
+        usuario.companyId,
+        usuario.id,
+        usuario.hashContrasena,
+        usuario.nombreUsuario ?? null,
+        usuario.telefonoUsuario ?? null,
+      ],
+    );
+    return filas.length > 0 ? aDominio(filas[0]) : null;
+  }
 }
 
 function aDominio(fila: FilaUsuario): Usuario {
@@ -77,6 +112,8 @@ function aDominio(fila: FilaUsuario): Usuario {
     hashContrasena: fila.hash_contraseña,
     companyId: fila.company_id,
     rol: fila.rol,
+    nombre: fila.nombre ?? undefined,
+    telefono: fila.telefono ?? undefined,
     activo: fila.activo,
     creadoEn: fila.creado_en,
   });

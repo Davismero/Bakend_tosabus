@@ -69,6 +69,8 @@ describe('PostgresUserRepository (RF-01, RF-40)', () => {
       usuario.hashContrasena,
       'compania-del-token',
       'pasajero',
+      null,
+      null,
       true,
     ]);
     expect(base.llamadas[0].sql).not.toContain('pasajero@ejemplo.com');

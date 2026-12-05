@@ -220,6 +220,18 @@ const MIGRACIONES = [
     ),
     descripcion: 'notificaciones push y tokens FCM con RLS (T-34, RF-29, RF-40)',
   },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'auth',
+      'infrastructure',
+      'migrations',
+      '019_perfil_recuperacion.sql',
+    ),
+    descripcion: 'perfil de usuario y tokens de recuperación con RLS (T-39, T-40, RF-03, RF-04)',
+  },
 ] as const;
 
 /** Aplica todas las migraciones SQL. La URL se lee del entorno, nunca del repo. */

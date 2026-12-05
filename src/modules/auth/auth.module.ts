@@ -9,6 +9,12 @@ import { DATABASE_PORT } from '../companies/infrastructure/tokens';
 import { CerrarSesion } from './application/cerrar-sesion.use-case';
 import { IniciarSesion } from './application/iniciar-sesion.use-case';
 import { PasswordHasher } from './application/password-hasher';
+import { EditarPerfil, ObtenerPerfil } from './application/perfil.use-cases';
+import { RecuperacionRepository } from './application/recuperacion.repository';
+import {
+  RestablecerContrasena,
+  SolicitarRecuperacionContrasena,
+} from './application/recuperar-contrasena.use-case';
 import { RefreshRepository } from './application/refresh.repository';
 import { RegistrarUsuario } from './application/registrar-usuario.use-case';
 import { RenovarToken } from './application/renovar-token.use-case';
@@ -22,9 +28,11 @@ import { RolesGuard } from './adapters/in/roles.guard';
 import { BcryptHasher } from './infrastructure/bcrypt-hasher';
 import { JwtTokenIssuer } from './infrastructure/jwt-token-issuer';
 import { PostgresRefreshRepository } from './infrastructure/postgres-refresh.repository';
+import { PostgresRecuperacionRepository } from './infrastructure/postgres-recuperacion.repository';
 import { PostgresUserRepository } from './infrastructure/postgres-user.repository';
 import {
   PASSWORD_HASHER,
+  RECUPERACION_REPOSITORY,
   REFRESH_REPOSITORY,
   TOKEN_ISSUER,
   USER_REPOSITORY,
@@ -111,6 +119,47 @@ import {
         emisor: TokenIssuer,
         refrescos: RefreshRepository,
       ): CerrarSesion => new CerrarSesion(emisor, refrescos),
+    },
+    {
+      provide: RECUPERACION_REPOSITORY,
+      inject: [DATABASE_PORT],
+      useFactory: (base: DatabasePort): RecuperacionRepository =>
+        new PostgresRecuperacionRepository(base),
+    },
+    {
+      provide: SolicitarRecuperacionContrasena,
+      scope: Scope.REQUEST,
+      inject: [USER_REPOSITORY, RECUPERACION_REPOSITORY],
+      useFactory: (
+        usuarios: UserRepository,
+        recuperacion: RecuperacionRepository,
+      ): SolicitarRecuperacionContrasena =>
+        new SolicitarRecuperacionContrasena(usuarios, recuperacion),
+    },
+    {
+      provide: RestablecerContrasena,
+      scope: Scope.REQUEST,
+      inject: [USER_REPOSITORY, RECUPERACION_REPOSITORY, PASSWORD_HASHER],
+      useFactory: (
+        usuarios: UserRepository,
+        recuperacion: RecuperacionRepository,
+        hasher: PasswordHasher,
+      ): RestablecerContrasena =>
+        new RestablecerContrasena(usuarios, recuperacion, hasher),
+    },
+    {
+      provide: ObtenerPerfil,
+      scope: Scope.REQUEST,
+      inject: [USER_REPOSITORY],
+      useFactory: (usuarios: UserRepository): ObtenerPerfil =>
+        new ObtenerPerfil(usuarios),
+    },
+    {
+      provide: EditarPerfil,
+      scope: Scope.REQUEST,
+      inject: [USER_REPOSITORY],
+      useFactory: (usuarios: UserRepository): EditarPerfil =>
+        new EditarPerfil(usuarios),
     },
   ],
   exports: [RegistrarUsuario, PASSWORD_HASHER, TOKEN_ISSUER],
