@@ -20,6 +20,20 @@ cliente nunca los envía (RF-40). Las pantallas por rol se implementan en la app
 y el panel en tareas posteriores: aquí se exponen los claims y se protegen los
 endpoints en el servidor.
 
+## Módulos completos y documentación adicional (T-41, T-42)
+
+Además de los módulos iniciales, la API incluye:
+- `tracking`: envío GPS con consentimiento, Socket.IO en vivo, cálculo ETA (`RF-26`) y flota en vivo (`RF-27`).
+- `payments`: puerto `PasarelaPagosPort` con adaptador en modo pruebas, confirmación idempotente, rechazos, comprobante y reembolso (`RF-17` a `RF-22`).
+- `notifications`: puerto FCM en modo pruebas, avisos de reserva/pago, novedades y cercanía (`RF-29` a `RF-31`).
+- `reports`: reportes de ventas, ocupación y exportación a CSV (Excel) y PDF (`RF-35` a `RF-37`).
+- `auth`: recuperación de contraseña (`RF-03`) y consulta/edición de perfil (`RF-04`).
+
+### Datos de ejemplo (T-41) y documentación (T-42)
+- **Cargar datos demo:** `npm run db:seed` (`src/config/seed-demo.ts`, idempotente; usa `DEMO_USER_PASSWORD` o `TosaBusDemo2026!`).
+- **Swagger (OpenAPI):** disponible en `http://localhost:3000/docs` al iniciar el servidor.
+- **Diagrama de base de datos:** [`docs/diagrama-bd.md`](docs/diagrama-bd.md).
+
 ## Requisitos
 
 - Node.js 20 o superior (en Docker se usa `node:22-alpine`).
