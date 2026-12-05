@@ -20,14 +20,14 @@ COMMENT ON COLUMN buses.placa IS
 COMMENT ON COLUMN buses.capacidad IS
   'Número de asientos disponibles del bus.';
 
-// Una placa por compañía sin distinción de mayúsculas/minúsculas (RF-32, RF-40).
+-- Una placa por compañía sin distinción de mayúsculas/minúsculas (RF-32, RF-40).
 CREATE UNIQUE INDEX IF NOT EXISTS buses_compania_placa_unica
   ON buses (company_id, upper(placa));
 
 CREATE INDEX IF NOT EXISTS buses_company_id_idx ON buses (company_id);
 CREATE INDEX IF NOT EXISTS buses_company_activo_idx ON buses (company_id, activo);
 
-// Row Level Security: refuerzo del aislamiento aunque se olvide el filtro (RF-40).
+-- Row Level Security: refuerzo del aislamiento aunque se olvide el filtro (RF-40).
 ALTER TABLE buses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE buses FORCE ROW LEVEL SECURITY;
 
