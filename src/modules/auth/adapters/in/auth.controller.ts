@@ -4,17 +4,26 @@ import {
   ConflictException,
   Controller,
   InternalServerErrorException,
+  Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { Request } from 'express';
+import { ContextoSeguridad } from '../../../companies/application/contexto-seguridad';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { Roles, RolesGuard } from './roles.guard';
 import { RegistrarUsuario } from '../../application/registrar-usuario.use-case';
 import { CorreoYaRegistrado } from '../../application/errores-aplicacion';
 import { Usuario } from '../../domain/usuario.entity';
@@ -69,6 +78,74 @@ export class AuthController {
         error.message.includes('DEFAULT_COMPANY_ID')
       ) {
         throw new InternalServerErrorException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Post('conductores')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('administrador', 'superadministrador')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Crea una cuenta de acceso con rol conductor para la app móvil (solo administrador)',
+  })
+  @ApiCreatedResponse({ type: UsuarioResponseDto })
+  @ApiBadRequestResponse({ description: 'Correo o contraseña inválidos' })
+  @ApiConflictResponse({
+    description: 'Ya existe una cuenta con ese correo en la compañía',
+  })
+  @ApiForbiddenResponse({ description: 'Se requiere rol de administrador' })
+  async registrarConductor(
+    @Body() datos: RegistrarUsuarioDto,
+    @Req() peticion: Request & { contexto?: ContextoSeguridad },
+  ): Promise<UsuarioResponseDto> {
+    try {
+      const contexto: ContextoSeguridad = {
+        companyId: peticion.contexto!.companyId,
+        rol: 'conductor',
+      };
+      const usuario = await this.registrar.ejecutar({
+        correo: datos.correo,
+        contrasena: datos.contrasena,
+        contexto,
+      });
+      return aRespuesta(usuario);
+    } catch (error) {
+      if (error instanceof CorreoYaRegistrado) {
+        throw new ConflictException(error.message);
+      }
+      if (error instanceof Error && error.name === 'ErrorDominioUsuario') {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @Patch('conductores/:usuarioId/contrasena')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('administrador', 'superadministrador')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      'Restablece la contraseña de acceso de un conductor (solo administrador)',
+  })
+  async restablecerContrasenaConductor(
+    @Param('usuarioId', new ParseUUIDPipe({ version: '4' })) usuarioId: string,
+    @Body() datos: { contrasena: string },
+    @Req() peticion: Request & { contexto?: ContextoSeguridad },
+  ): Promise<{ actualizado: boolean }> {
+    try {
+      await this.registrar.restablecerContrasenaPorAdmin(
+        usuarioId,
+        datos?.contrasena ?? '',
+        peticion.contexto!.companyId,
+      );
+      return { actualizado: true };
+    } catch (error) {
+      if (error instanceof Error && error.name === 'ErrorDominioUsuario') {
+        throw new BadRequestException(error.message);
       }
       throw error;
     }

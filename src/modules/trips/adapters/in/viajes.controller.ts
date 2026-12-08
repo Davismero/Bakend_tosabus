@@ -230,6 +230,28 @@ export class ViajesController {
     }
   }
 
+  @Post(':id/reiniciar')
+  @Roles('conductor', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary: 'Reinicia un viaje completado para volver a realizarlo',
+  })
+  @ApiOkResponse({ type: ViajeResponseDto })
+  @ApiBadRequestResponse({ description: 'El viaje no está completado' })
+  @ApiNotFoundResponse({ description: 'Viaje no encontrado' })
+  @ApiForbiddenResponse({ description: 'Rol no autorizado' })
+  async reiniciarViaje(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Req() peticion: ContextoRequest,
+  ): Promise<ViajeResponseDto> {
+    try {
+      return aRespuesta(
+        await this.iniciarCaso.reiniciar(id, contextoDe(peticion)),
+      );
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
   @Patch(':id/desactivar')
   @Roles('administrador', 'superadministrador')
   @ApiOperation({

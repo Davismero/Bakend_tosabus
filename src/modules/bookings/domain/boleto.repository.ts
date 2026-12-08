@@ -32,4 +32,7 @@ export interface BoletoRepository {
 
   /** Reservas `reservado` con `expira_en` ya pasado (T-16, RF-12); no otros estados. */
   listarReservadasVencidas(companyId: string, ahora: Date): Promise<Boleto[]>;
+
+  /** Elimina del historial un boleto ya inactivo (`cancelado`, `usado`, `expirado`). */
+  eliminarDeHistorial?(companyId: string, id: string): Promise<boolean>;
 }

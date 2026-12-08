@@ -72,4 +72,18 @@ export class RepositorioBoletosMemoria implements BoletoRepository {
         b.getExpiraEn.getTime() <= ahora.getTime(),
     );
   }
+
+  async eliminarDeHistorial(companyId: string, id: string): Promise<boolean> {
+    const idx = this.boletos.findIndex(
+      (b) =>
+        b.companyId === companyId &&
+        b.id === id &&
+        (b.getEstado === 'cancelado' ||
+          b.getEstado === 'usado' ||
+          b.getEstado === 'expirado'),
+    );
+    if (idx < 0) return false;
+    this.boletos.splice(idx, 1);
+    return true;
+  }
 }

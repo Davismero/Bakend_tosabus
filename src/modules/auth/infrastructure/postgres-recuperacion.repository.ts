@@ -20,19 +20,18 @@ export class PostgresRecuperacionRepository implements RecuperacionRepository {
   constructor(private readonly base: DatabasePort) {}
 
   async guardarToken(token: TokenRecuperacion): Promise<void> {
-    await this.base.enCompania(token.companyId, (tx) =>
-      tx.consulta(
-        `INSERT INTO tokens_recuperacion
-           (id, company_id, usuario_id, hash_token, expira_en)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [
-          token.id,
-          token.companyId,
-          token.usuarioId,
-          token.hashToken,
-          token.expiraEn,
-        ],
-      ),
+    await this.base.conContexto(
+      token.companyId,
+      `INSERT INTO tokens_recuperacion
+         (id, company_id, usuario_id, hash_token, expira_en)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        token.id,
+        token.companyId,
+        token.usuarioId,
+        token.hashToken,
+        token.expiraEn,
+      ],
     );
   }
 
@@ -41,18 +40,17 @@ export class PostgresRecuperacionRepository implements RecuperacionRepository {
     companyId: string,
     ahora: Date,
   ): Promise<TokenRecuperacion | null> {
-    const res = await this.base.enCompania(companyId, (tx) =>
-      tx.consulta<FilaTokenRecuperacion>(
-        `SELECT id, company_id, usuario_id, hash_token, expira_en, usado_en
-           FROM tokens_recuperacion
-          WHERE company_id = $1
-            AND hash_token = $2
-            AND usado_en IS NULL
-            AND expira_en > $3`,
-        [companyId, hashToken, ahora],
-      ),
+    const filas = await this.base.conContexto<FilaTokenRecuperacion>(
+      companyId,
+      `SELECT id, company_id, usuario_id, hash_token, expira_en, usado_en
+         FROM tokens_recuperacion
+        WHERE company_id = $1
+          AND hash_token = $2
+          AND usado_en IS NULL
+          AND expira_en > $3`,
+      [companyId, hashToken, ahora],
     );
-    const fila = res.filas[0];
+    const fila = filas[0];
     if (!fila) return null;
     return {
       id: fila.id,
@@ -69,13 +67,12 @@ export class PostgresRecuperacionRepository implements RecuperacionRepository {
     companyId: string,
     usadoEn: Date,
   ): Promise<void> {
-    await this.base.enCompania(companyId, (tx) =>
-      tx.consulta(
-        `UPDATE tokens_recuperacion
-            SET usado_en = $3
-          WHERE company_id = $1 AND id = $2`,
-        [companyId, id, usadoEn],
-      ),
+    await this.base.conContexto(
+      companyId,
+      `UPDATE tokens_recuperacion
+          SET usado_en = $3
+        WHERE company_id = $1 AND id = $2`,
+      [companyId, id, usadoEn],
     );
   }
 }

@@ -258,4 +258,14 @@ export class Viaje {
     }
     this.estado = 'programado';
   }
+
+  /** Reinicia un viaje completado para volver a realizar el recorrido. */
+  reiniciar(): void {
+    if (this.estado !== 'completado') {
+      throw new ErrorDominioViaje(
+        'Solo se puede reiniciar un viaje completado',
+      );
+    }
+    this.estado = 'programado';
+  }
 }

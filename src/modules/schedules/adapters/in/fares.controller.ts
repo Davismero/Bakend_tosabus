@@ -135,10 +135,8 @@ export class FaresController {
   }
 
   @Get()
-  @Roles('administrador', 'superadministrador')
-  @ApiOperation({ summary: 'Lista las tarifas de una ruta (RF-09)' })
+  @ApiOperation({ summary: 'Lista las tarifas de una ruta (RF-07, RF-09)' })
   @ApiOkResponse({ type: [TarifaResponseDto] })
-  @ApiForbiddenResponse({ description: 'Se requiere rol de administrador' })
   async listarTarifas(
     @Query() consulta: ListarTarifasQueryDto,
     @Req() peticion: ContextoRequest,

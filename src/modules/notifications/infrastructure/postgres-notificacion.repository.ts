@@ -47,70 +47,67 @@ export class PostgresNotificacionRepository implements NotificacionRepository {
   constructor(private readonly base: DatabasePort) {}
 
   async guardar(notificacion: Notificacion): Promise<Notificacion> {
-    const res = await this.base.enCompania(notificacion.companyId, (tx) =>
-      tx.consulta<FilaNotificacion>(
-        `INSERT INTO notificaciones (
-           id, company_id, usuario_id, tipo, titulo, cuerpo, estado,
-           referencia_id, leida, creado_en, enviado_en
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         RETURNING id, company_id, usuario_id, tipo, titulo, cuerpo, estado,
-                   referencia_id, leida, creado_en, enviado_en`,
-        [
-          notificacion.id,
-          notificacion.companyId,
-          notificacion.usuarioId,
-          notificacion.tipo,
-          notificacion.titulo,
-          notificacion.cuerpo,
-          notificacion.estadoEnvio,
-          notificacion.referenciaId ?? null,
-          notificacion.estaLeida,
-          notificacion.creadoEn,
-          notificacion.fechaEnvio ?? null,
-        ],
-      ),
+    const filas = await this.base.conContexto<FilaNotificacion>(
+      notificacion.companyId,
+      `INSERT INTO notificaciones (
+         id, company_id, usuario_id, tipo, titulo, cuerpo, estado,
+         referencia_id, leida, creado_en, enviado_en
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id, company_id, usuario_id, tipo, titulo, cuerpo, estado,
+                 referencia_id, leida, creado_en, enviado_en`,
+      [
+        notificacion.id,
+        notificacion.companyId,
+        notificacion.usuarioId,
+        notificacion.tipo,
+        notificacion.titulo,
+        notificacion.cuerpo,
+        notificacion.estadoEnvio,
+        notificacion.referenciaId ?? null,
+        notificacion.estaLeida,
+        notificacion.creadoEn,
+        notificacion.fechaEnvio ?? null,
+      ],
     );
-    return aEntidad(res.filas[0]);
+    return aEntidad(filas[0]);
   }
 
   async actualizar(notificacion: Notificacion): Promise<Notificacion | null> {
-    const res = await this.base.enCompania(notificacion.companyId, (tx) =>
-      tx.consulta<FilaNotificacion>(
-        `UPDATE notificaciones
-         SET estado = $3,
-             leida = $4,
-             enviado_en = $5
-         WHERE company_id = $1 AND id = $2
-         RETURNING id, company_id, usuario_id, tipo, titulo, cuerpo, estado,
-                   referencia_id, leida, creado_en, enviado_en`,
-        [
-          notificacion.companyId,
-          notificacion.id,
-          notificacion.estadoEnvio,
-          notificacion.estaLeida,
-          notificacion.fechaEnvio ?? null,
-        ],
-      ),
+    const filas = await this.base.conContexto<FilaNotificacion>(
+      notificacion.companyId,
+      `UPDATE notificaciones
+       SET estado = $3,
+           leida = $4,
+           enviado_en = $5
+       WHERE company_id = $1 AND id = $2
+       RETURNING id, company_id, usuario_id, tipo, titulo, cuerpo, estado,
+                 referencia_id, leida, creado_en, enviado_en`,
+      [
+        notificacion.companyId,
+        notificacion.id,
+        notificacion.estadoEnvio,
+        notificacion.estaLeida,
+        notificacion.fechaEnvio ?? null,
+      ],
     );
-    return res.filas[0] ? aEntidad(res.filas[0]) : null;
+    return filas[0] ? aEntidad(filas[0]) : null;
   }
 
   async listarPorUsuario(
     companyId: string,
     usuarioId: string,
   ): Promise<Notificacion[]> {
-    const res = await this.base.enCompania(companyId, (tx) =>
-      tx.consulta<FilaNotificacion>(
-        `SELECT id, company_id, usuario_id, tipo, titulo, cuerpo, estado,
-                referencia_id, leida, creado_en, enviado_en
-         FROM notificaciones
-         WHERE company_id = $1 AND usuario_id = $2
-         ORDER BY creado_en DESC
-         LIMIT 100`,
-        [companyId, usuarioId],
-      ),
+    const filas = await this.base.conContexto<FilaNotificacion>(
+      companyId,
+      `SELECT id, company_id, usuario_id, tipo, titulo, cuerpo, estado,
+              referencia_id, leida, creado_en, enviado_en
+       FROM notificaciones
+       WHERE company_id = $1 AND usuario_id = $2
+       ORDER BY creado_en DESC
+       LIMIT 100`,
+      [companyId, usuarioId],
     );
-    return res.filas.map(aEntidad);
+    return filas.map(aEntidad);
   }
 
   async guardarTokenDispositivo(
@@ -119,16 +116,15 @@ export class PostgresNotificacionRepository implements NotificacionRepository {
     tokenFcm: string,
     plataforma: string,
   ): Promise<void> {
-    await this.base.enCompania(companyId, (tx) =>
-      tx.consulta(
-        `INSERT INTO tokens_dispositivo (company_id, usuario_id, token_fcm, plataforma)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (company_id, token_fcm)
-         DO UPDATE SET usuario_id = EXCLUDED.usuario_id,
-                       plataforma = EXCLUDED.plataforma,
-                       actualizado_en = now()`,
-        [companyId, usuarioId, tokenFcm, plataforma],
-      ),
+    await this.base.conContexto(
+      companyId,
+      `INSERT INTO tokens_dispositivo (company_id, usuario_id, token_fcm, plataforma)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (company_id, token_fcm)
+       DO UPDATE SET usuario_id = EXCLUDED.usuario_id,
+                     plataforma = EXCLUDED.plataforma,
+                     actualizado_en = now()`,
+      [companyId, usuarioId, tokenFcm, plataforma],
     );
   }
 
@@ -136,14 +132,13 @@ export class PostgresNotificacionRepository implements NotificacionRepository {
     companyId: string,
     usuarioId: string,
   ): Promise<string[]> {
-    const res = await this.base.enCompania(companyId, (tx) =>
-      tx.consulta<FilaToken>(
-        `SELECT token_fcm
-         FROM tokens_dispositivo
-         WHERE company_id = $1 AND usuario_id = $2`,
-        [companyId, usuarioId],
-      ),
+    const filas = await this.base.conContexto<FilaToken>(
+      companyId,
+      `SELECT token_fcm
+       FROM tokens_dispositivo
+       WHERE company_id = $1 AND usuario_id = $2`,
+      [companyId, usuarioId],
     );
-    return res.filas.map((f) => f.token_fcm);
+    return filas.map((f) => f.token_fcm);
   }
 }
