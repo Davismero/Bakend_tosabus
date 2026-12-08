@@ -95,6 +95,9 @@ export class ConductorResponseDto {
   @ApiPropertyOptional({ nullable: true })
   usuarioId!: string | null;
 
+  @ApiPropertyOptional({ nullable: true })
+  correo!: string | null;
+
   @ApiProperty()
   activo!: boolean;
 }

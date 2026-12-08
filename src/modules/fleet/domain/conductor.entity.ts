@@ -67,6 +67,7 @@ export class Conductor {
     private telefono: string | null,
     private usuarioId: string | null,
     private activo: boolean,
+    private correo: string | null = null,
   ) {}
 
   static crear(datos: {
@@ -97,6 +98,7 @@ export class Conductor {
     telefono: string | null;
     usuarioId: string | null;
     activo: boolean;
+    correo?: string | null;
   }): Conductor {
     return new Conductor(
       datos.id,
@@ -106,7 +108,12 @@ export class Conductor {
       datos.telefono,
       datos.usuarioId,
       datos.activo,
+      datos.correo ?? null,
     );
+  }
+
+  get correoUsuario(): string | null {
+    return this.correo;
   }
 
   get nombreConductor(): string {

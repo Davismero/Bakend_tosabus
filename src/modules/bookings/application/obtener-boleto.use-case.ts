@@ -1,9 +1,10 @@
 import { ContextoSeguridad } from '../../companies/application/contexto-seguridad';
 import { Boleto } from '../domain/boleto.entity';
 import { BoletoRepository } from '../domain/boleto.repository';
+import { ErrorDominioBoleto } from '../domain/errores-dominio';
 import { BoletoNoEncontrado } from './errores-aplicacion';
 
-/** RF-19: consulta un boleto por id dentro de la compañía. */
+/** RF-19: consulta y limpia historial de boletos por id dentro de la compañía. */
 export class ObtenerBoleto {
   constructor(private readonly repositorio: BoletoRepository) {}
 
@@ -13,5 +14,23 @@ export class ObtenerBoleto {
       throw new BoletoNoEncontrado();
     }
     return boleto;
+  }
+
+  async eliminarDeHistorial(
+    id: string,
+    contexto: ContextoSeguridad,
+  ): Promise<void> {
+    const boleto = await this.ejecutar(id, contexto);
+    const estado = boleto.getEstado;
+    if (
+      estado !== 'cancelado' &&
+      estado !== 'usado' &&
+      estado !== 'expirado'
+    ) {
+      throw new ErrorDominioBoleto(
+        'Solo se pueden eliminar boletos cancelados, usados o expirados',
+      );
+    }
+    await this.repositorio.eliminarDeHistorial?.(contexto.companyId, id);
   }
 }

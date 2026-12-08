@@ -7,7 +7,7 @@ export interface ContextoSeguridad {
   rol: 'pasajero' | 'conductor' | 'administrador' | 'superadministrador';
 }
 
-/** El superadministrador puede operar sobre cualquier compañía. */
+/** El superadministrador puede operar sobre cualquier compañía; los demás roles quedan aislados a su compañía (RF-40). */
 export function puedeAcceder(
   contexto: ContextoSeguridad,
   companiaId: string,

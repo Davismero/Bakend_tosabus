@@ -40,13 +40,20 @@ export class PostgresCompanyRepository implements CompanyRepository {
     private readonly contexto: ContextoSeguridad,
   ) {}
 
+  private get puedeGestionarCompanias(): boolean {
+    return (
+      this.contexto.rol === 'administrador' ||
+      this.contexto.rol === 'superadministrador'
+    );
+  }
+
   private get esSuperadmin(): boolean {
     return this.contexto.rol === 'superadministrador';
   }
 
   async crear(compania: Compania): Promise<Compania> {
-    if (!this.esSuperadmin) {
-      throw new Error('Solo el superadministrador puede crear compañías');
+    if (!this.puedeGestionarCompanias) {
+      throw new Error('Solo el administrador puede crear compañías');
     }
     const filas = await this.baseDeDatos.sinContexto<FilaCompania>(
       `INSERT INTO companias (id, nombre, slug, administrador_id, activa, configuracion)
@@ -78,8 +85,8 @@ export class PostgresCompanyRepository implements CompanyRepository {
   }
 
   async desactivar(id: string): Promise<Compania | null> {
-    if (!this.esSuperadmin) {
-      throw new Error('Solo el superadministrador puede desactivar compañías');
+    if (!this.puedeGestionarCompanias) {
+      throw new Error('Solo el administrador puede desactivar compañías');
     }
     const filas = await this.baseDeDatos.sinContexto<FilaCompania>(
       `UPDATE companias SET activa = false WHERE id = $1

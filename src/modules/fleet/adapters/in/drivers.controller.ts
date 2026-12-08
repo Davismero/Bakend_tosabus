@@ -78,6 +78,7 @@ function aRespuestaConductor(conductor: Conductor): ConductorResponseDto {
     licencia: conductor.numeroLicencia,
     telefono: conductor.telefonoContacto,
     usuarioId: conductor.usuarioVinculadoId,
+    correo: conductor.correoUsuario,
     activo: conductor.estaActivo,
   };
 }

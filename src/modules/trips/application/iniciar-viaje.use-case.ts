@@ -30,4 +30,25 @@ export class IniciarViaje {
     }
     return actualizado;
   }
+
+  async reiniciar(
+    viajeId: string,
+    contexto: ContextoSeguridad,
+  ): Promise<Viaje> {
+    const viaje = await this.repositorio.buscarPorId(
+      contexto.companyId,
+      viajeId,
+    );
+    if (!viaje) {
+      throw new ViajeNoEncontrado();
+    }
+
+    viaje.reiniciar();
+
+    const actualizado = await this.repositorio.actualizar(viaje);
+    if (!actualizado) {
+      throw new ViajeNoEncontrado();
+    }
+    return actualizado;
+  }
 }

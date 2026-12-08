@@ -234,4 +234,17 @@ export class PostgresBoletoRepository implements BoletoRepository {
     );
     return filas.map(aBoleto);
   }
+
+  async eliminarDeHistorial(companyId: string, id: string): Promise<boolean> {
+    const filas = await this.base.conContexto<{ id: string }>(
+      companyId,
+      `DELETE FROM boletos
+        WHERE company_id = $1
+          AND id = $2
+          AND estado IN ('cancelado', 'usado', 'expirado')
+        RETURNING id`,
+      [companyId, id],
+    );
+    return filas.length > 0;
+  }
 }

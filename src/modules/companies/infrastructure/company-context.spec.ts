@@ -78,12 +78,24 @@ describe('CompanyContext y guards (RF-40)', () => {
     });
   });
 
-  it('SuperAdminGuard niega a un administrador de compañía', () => {
+  it('SuperAdminGuard niega a un pasajero sin rol de administrador', () => {
     const guard = new SuperAdminGuard(crearContexto());
     const { ejecucion } = contextoHttp(
-      `Bearer ${token({ companyId: 'compania-a', rol: 'administrador' })}`,
+      `Bearer ${token({ companyId: 'compania-a', rol: 'pasajero' })}`,
     );
     expect(() => guard.canActivate(ejecucion)).toThrow(ForbiddenException);
+  });
+
+  it('SuperAdminGuard permite al administrador', () => {
+    const guard = new SuperAdminGuard(crearContexto());
+    const { ejecucion, peticion } = contextoHttp(
+      `Bearer ${token({ companyId: 'compania-a', rol: 'administrador' })}`,
+    );
+    expect(guard.canActivate(ejecucion)).toBe(true);
+    expect(peticion.contexto).toEqual({
+      companyId: 'compania-a',
+      rol: 'administrador',
+    });
   });
 
   it('SuperAdminGuard permite al superadministrador', () => {

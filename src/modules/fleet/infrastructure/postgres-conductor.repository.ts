@@ -17,6 +17,7 @@ interface FilaConductor {
   licencia: string;
   telefono: string | null;
   activo: boolean;
+  correo?: string | null;
 }
 
 interface FilaAsignacion {
@@ -43,6 +44,7 @@ function aConductor(fila: FilaConductor): Conductor {
     licencia: fila.licencia,
     telefono: fila.telefono,
     activo: fila.activo,
+    correo: fila.correo ?? null,
   });
 }
 
@@ -84,13 +86,14 @@ export class PostgresConductorRepository implements ConductorRepository {
   constructor(private readonly base: DatabasePort) {}
 
   async listar(companyId: string, soloActivos = false): Promise<Conductor[]> {
-    const filtroActivo = soloActivos ? ' AND activo = true' : '';
+    const filtroActivo = soloActivos ? ' AND c.activo = true' : '';
     const filas = await this.base.conContexto<FilaConductor>(
       companyId,
-      `SELECT ${COLUMNAS_CONDUCTOR}
-         FROM conductores
-        WHERE company_id = $1${filtroActivo}
-        ORDER BY nombre ASC`,
+      `SELECT c.id, c.company_id, c.usuario_id, c.nombre, c.licencia, c.telefono, c.activo, u.correo AS correo
+         FROM conductores c
+         LEFT JOIN usuarios u ON u.id = c.usuario_id
+        WHERE c.company_id = $1${filtroActivo}
+        ORDER BY c.nombre ASC`,
       [companyId],
     );
     return filas.map(aConductor);

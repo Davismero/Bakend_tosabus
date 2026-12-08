@@ -3,6 +3,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
@@ -197,6 +198,29 @@ export class BoletosController {
         contextoDe(peticion),
       );
       return aRespuesta(boleto);
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
+  @Delete(':id')
+  @Roles('pasajero', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Elimina del historial un boleto cancelado, usado o expirado (retención 15 días)',
+  })
+  @ApiOkResponse({ description: 'Boleto eliminado del historial' })
+  @ApiBadRequestResponse({
+    description: 'Solo se pueden eliminar boletos inactivos',
+  })
+  @ApiNotFoundResponse({ description: 'Boleto no encontrado' })
+  async eliminar(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Req() peticion: ContextoRequest,
+  ): Promise<{ eliminado: boolean }> {
+    try {
+      await this.obtenerBoleto.eliminarDeHistorial(id, contextoDe(peticion));
+      return { eliminado: true };
     } catch (error) {
       return traducirError(error);
     }

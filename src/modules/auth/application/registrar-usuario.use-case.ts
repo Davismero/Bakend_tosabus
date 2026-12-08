@@ -65,4 +65,19 @@ export class RegistrarUsuario {
       error instanceof Error && error.message.toLowerCase().includes('correo')
     );
   }
+
+  async restablecerContrasenaPorAdmin(
+    usuarioId: string,
+    nuevaContrasena: string,
+    companyId: string,
+  ): Promise<void> {
+    validarLongitudContrasena(nuevaContrasena);
+    const usuario = await this.repositorio.buscarPorId(usuarioId, companyId);
+    if (!usuario) {
+      throw new ErrorDominioUsuario('No se encontró la cuenta del conductor');
+    }
+    const nuevoHash = await this.hasher.hash(nuevaContrasena);
+    usuario.cambiarHashContrasena(nuevoHash);
+    await this.repositorio.actualizar(usuario);
+  }
 }
