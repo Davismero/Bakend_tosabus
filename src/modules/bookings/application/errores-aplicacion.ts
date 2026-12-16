@@ -8,8 +8,8 @@ export class BoletoNoEncontrado extends Error {
 }
 
 export class AsientoOcupado extends Error {
-  constructor() {
-    super('El asiento ya está ocupado en este viaje');
+  constructor(mensaje = 'El asiento ya está ocupado en este viaje') {
+    super(mensaje);
     this.name = 'AsientoOcupado';
   }
 }

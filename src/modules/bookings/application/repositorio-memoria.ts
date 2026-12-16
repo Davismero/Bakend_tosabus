@@ -39,8 +39,29 @@ export class RepositorioBoletosMemoria implements BoletoRepository {
       (b) =>
         b.companyId === companyId &&
         b.viajeId === viajeId &&
+        b.getTipoUbicacion === 'asiento' &&
         b.getNumeroAsiento === numeroAsiento &&
         b.id !== excluirBoletoId &&
+        b.getEstado !== 'cancelado' &&
+        b.getEstado !== 'expirado' &&
+        (b.getEstado !== 'reservado' ||
+          b.getExpiraEn === undefined ||
+          b.getExpiraEn.getTime() > ahora.getTime()),
+    );
+  }
+
+  async existeNumeroDePieOcupado(
+    companyId: string,
+    viajeId: string,
+    numeroDePie: number,
+  ): Promise<boolean> {
+    const ahora = new Date();
+    return this.boletos.some(
+      (b) =>
+        b.companyId === companyId &&
+        b.viajeId === viajeId &&
+        b.getTipoUbicacion === 'de_pie' &&
+        b.getNumeroDePie === numeroDePie &&
         b.getEstado !== 'cancelado' &&
         b.getEstado !== 'expirado' &&
         (b.getEstado !== 'reservado' ||

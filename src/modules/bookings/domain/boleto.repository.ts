@@ -24,6 +24,13 @@ export interface BoletoRepository {
     excluirBoletoId?: string,
   ): Promise<boolean>;
 
+  /** Verifica si ya existe un boleto de pie activo con ese número en ese viaje. */
+  existeNumeroDePieOcupado?(
+    companyId: string,
+    viajeId: string,
+    numeroDePie: number,
+  ): Promise<boolean>;
+
   /** Persiste un boleto nuevo. */
   guardar(boleto: Boleto): Promise<Boleto>;
 

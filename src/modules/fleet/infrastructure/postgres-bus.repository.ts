@@ -11,10 +11,12 @@ interface FilaBus {
   placa: string;
   modelo: string;
   capacidad: number;
+  capacidad_de_pie: number;
   activo: boolean;
 }
 
-const COLUMNAS_BUS = 'id, company_id, placa, modelo, capacidad, activo';
+const COLUMNAS_BUS =
+  'id, company_id, placa, modelo, capacidad, capacidad_de_pie, activo';
 
 function aBus(fila: FilaBus): Bus {
   return Bus.restaurar({
@@ -23,6 +25,7 @@ function aBus(fila: FilaBus): Bus {
     placa: fila.placa,
     modelo: fila.modelo,
     capacidad: fila.capacidad,
+    capacidadDePie: fila.capacidad_de_pie ?? 0,
     activo: fila.activo,
   });
 }
@@ -100,8 +103,8 @@ export class PostgresBusRepository implements BusRepository {
       const filas = await this.base.conContexto<FilaBus>(
         bus.companyId,
         `INSERT INTO buses
-           (id, company_id, placa, modelo, capacidad, activo)
-         VALUES ($1, $2, $3, $4, $5, $6)
+           (id, company_id, placa, modelo, capacidad, capacidad_de_pie, activo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING ${COLUMNAS_BUS}`,
         [
           bus.id,
@@ -109,6 +112,7 @@ export class PostgresBusRepository implements BusRepository {
           bus.numeroPlaca,
           bus.nombreModelo,
           bus.capacidadAsientos,
+          bus.capacidadPasajerosDePie,
           bus.estaActivo,
         ],
       );
@@ -129,7 +133,8 @@ export class PostgresBusRepository implements BusRepository {
             SET placa = $3,
                 modelo = $4,
                 capacidad = $5,
-                activo = $6,
+                capacidad_de_pie = $6,
+                activo = $7,
                 actualizado_en = now()
           WHERE company_id = $1 AND id = $2
           RETURNING ${COLUMNAS_BUS}`,
@@ -139,6 +144,7 @@ export class PostgresBusRepository implements BusRepository {
           bus.numeroPlaca,
           bus.nombreModelo,
           bus.capacidadAsientos,
+          bus.capacidadPasajerosDePie,
           bus.estaActivo,
         ],
       );

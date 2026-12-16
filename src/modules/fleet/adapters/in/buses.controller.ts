@@ -62,6 +62,7 @@ function aRespuesta(bus: Bus): BusResponseDto {
     placa: bus.numeroPlaca,
     modelo: bus.nombreModelo,
     capacidad: bus.capacidadAsientos,
+    capacidadDePie: bus.capacidadPasajerosDePie,
     estado: bus.estaActivo ? 'activo' : 'inactivo',
     asignableAViaje: bus.estaActivo,
   };

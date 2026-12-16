@@ -36,6 +36,17 @@ export class CrearBusDto {
   capacidad!: number;
 
   @ApiPropertyOptional({
+    example: 10,
+    default: 0,
+    description: 'Cupo máximo de pasajeros de pie (0 a 50)',
+  })
+  @IsOptional()
+  @IsInt({ message: 'La capacidad de pie debe ser un número entero' })
+  @Min(0)
+  @Max(50)
+  capacidadDePie?: number;
+
+  @ApiPropertyOptional({
     enum: ESTADOS_BUS,
     default: 'activo',
     description: 'Estado operativo inicial del bus',
@@ -65,6 +76,16 @@ export class EditarBusDto {
   @Min(1)
   @Max(120)
   capacidad!: number;
+
+  @ApiPropertyOptional({
+    example: 10,
+    description: 'Cupo máximo de pasajeros de pie (0 a 50)',
+  })
+  @IsOptional()
+  @IsInt({ message: 'La capacidad de pie debe ser un número entero' })
+  @Min(0)
+  @Max(50)
+  capacidadDePie?: number;
 
   @ApiPropertyOptional({
     enum: ESTADOS_BUS,
@@ -105,6 +126,9 @@ export class BusResponseDto {
 
   @ApiProperty({ example: 42 })
   capacidad!: number;
+
+  @ApiProperty({ example: 10 })
+  capacidadDePie!: number;
 
   @ApiProperty({ enum: ESTADOS_BUS, example: 'activo' })
   estado!: EstadoBus;

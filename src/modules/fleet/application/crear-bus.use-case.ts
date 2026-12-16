@@ -15,6 +15,7 @@ export class CrearBus {
       placa: string;
       modelo: string;
       capacidad: number;
+      capacidadDePie?: number;
       estado?: EstadoBus;
     },
     contexto: ContextoSeguridad,
@@ -25,6 +26,7 @@ export class CrearBus {
       placa: datos.placa,
       modelo: datos.modelo,
       capacidad: datos.capacidad,
+      capacidadDePie: datos.capacidadDePie,
     });
     if (datos.estado === 'inactivo') {
       bus.desactivar();

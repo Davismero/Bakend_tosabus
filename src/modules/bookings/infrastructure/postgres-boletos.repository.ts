@@ -1,6 +1,12 @@
 import { DatabasePort } from '../../companies/infrastructure/database';
 import { AsientoOcupado } from '../application/errores-aplicacion';
-import { Boleto, EstadoBoleto } from '../domain/boleto.entity';
+import {
+  Boleto,
+  CategoriaTarifa,
+  EstadoBoleto,
+  MetodoPagoBoleto,
+  TipoUbicacionBoleto,
+} from '../domain/boleto.entity';
 import { BoletoRepository } from '../domain/boleto.repository';
 
 interface FilaBoleto {
@@ -8,39 +14,62 @@ interface FilaBoleto {
   company_id: string;
   viaje_id: string;
   pasajero_id: string;
-  numero_asiento: number;
+  numero_asiento: number | null;
+  tipo_ubicacion?: string;
+  numero_de_pie?: number | null;
   estado: string;
+  metodo_pago?: string;
+  aprobado_por_conductor_id?: string | null;
+  aprobado_efectivo_en?: Date | string | null;
   codigo_qr?: string;
   fecha_uso?: Date | string;
   creado_en: Date | string;
   expira_en?: Date | string | null;
+  parada_origen_id?: string | null;
+  parada_destino_id?: string | null;
+  tarifa_id?: string | null;
+  precio_pagado?: number | string | null;
+  categoria_tarifa?: string | null;
+  porcentaje_descuento?: number | null;
 }
 
 const COLUMNAS_BOLETO =
-  'id, company_id, viaje_id, pasajero_id, numero_asiento, estado, codigo_qr, fecha_uso, creado_en, expira_en';
+  'id, company_id, viaje_id, pasajero_id, numero_asiento, tipo_ubicacion, numero_de_pie, estado, metodo_pago, aprobado_por_conductor_id, aprobado_efectivo_en, codigo_qr, fecha_uso, creado_en, expira_en, parada_origen_id, parada_destino_id, tarifa_id, precio_pagado, categoria_tarifa, porcentaje_descuento';
+
+function aFechaOpcional(valor?: Date | string | null): Date | undefined {
+  if (!valor) return undefined;
+  return valor instanceof Date ? valor : new Date(valor);
+}
 
 function aBoleto(fila: FilaBoleto): Boleto {
+  const precioNum =
+    fila.precio_pagado !== null && fila.precio_pagado !== undefined
+      ? Number(fila.precio_pagado)
+      : undefined;
   return Boleto.restaurar({
     id: fila.id,
     companyId: fila.company_id,
     viajeId: fila.viaje_id,
     pasajeroId: fila.pasajero_id,
     numeroAsiento: fila.numero_asiento,
+    tipoUbicacion: (fila.tipo_ubicacion as TipoUbicacionBoleto) ?? 'asiento',
+    numeroDePie: fila.numero_de_pie ?? undefined,
     estado: fila.estado as EstadoBoleto,
+    metodoPago: (fila.metodo_pago as MetodoPagoBoleto) ?? 'tarjeta',
+    aprobadoPorConductorId: fila.aprobado_por_conductor_id ?? undefined,
+    aprobadoEfectivoEn: aFechaOpcional(fila.aprobado_efectivo_en),
     codigoQR: fila.codigo_qr,
-    fechaUso:
-      fila.fecha_uso instanceof Date
-        ? fila.fecha_uso
-        : fila.fecha_uso
-          ? new Date(fila.fecha_uso)
-          : undefined,
+    fechaUso: aFechaOpcional(fila.fecha_uso),
     creadoEn:
       fila.creado_en instanceof Date ? fila.creado_en : new Date(fila.creado_en),
-    expiraEn: fila.expira_en
-      ? fila.expira_en instanceof Date
-        ? fila.expira_en
-        : new Date(fila.expira_en)
-      : undefined,
+    expiraEn: aFechaOpcional(fila.expira_en),
+    paradaOrigenId: fila.parada_origen_id ?? undefined,
+    paradaDestinoId: fila.parada_destino_id ?? undefined,
+    tarifaId: fila.tarifa_id ?? undefined,
+    precioPagado: Number.isFinite(precioNum) ? precioNum : undefined,
+    categoriaTarifa:
+      (fila.categoria_tarifa as CategoriaTarifa) ?? 'general',
+    porcentajeDescuento: fila.porcentaje_descuento ?? 0,
   });
 }
 
@@ -128,6 +157,7 @@ export class PostgresBoletoRepository implements BoletoRepository {
     excluirBoletoId?: string,
   ): Promise<boolean> {
     const condicionActivo = `estado NOT IN ('cancelado', 'expirado')
+            AND tipo_ubicacion = 'asiento'
             AND (estado <> 'reservado' OR expira_en IS NULL OR expira_en > now())`;
     const sql = excluirBoletoId
       ? `SELECT EXISTS (
@@ -151,13 +181,34 @@ export class PostgresBoletoRepository implements BoletoRepository {
     return filas[0]?.existe === true;
   }
 
+  async existeNumeroDePieOcupado(
+    companyId: string,
+    viajeId: string,
+    numeroDePie: number,
+  ): Promise<boolean> {
+    const filas = await this.base.conContexto<{ existe: boolean }>(
+      companyId,
+      `SELECT EXISTS (
+         SELECT 1 FROM boletos
+          WHERE company_id = $1
+            AND viaje_id = $2
+            AND tipo_ubicacion = 'de_pie'
+            AND numero_de_pie = $3
+            AND estado NOT IN ('cancelado', 'expirado')
+            AND (estado <> 'reservado' OR expira_en IS NULL OR expira_en > now())
+       ) AS existe`,
+      [companyId, viajeId, numeroDePie],
+    );
+    return filas[0]?.existe === true;
+  }
+
   async guardar(boleto: Boleto): Promise<Boleto> {
     try {
       const filas = await this.base.conContexto<FilaBoleto>(
         boleto.companyId,
         `INSERT INTO boletos
-           (id, company_id, viaje_id, pasajero_id, numero_asiento, estado, codigo_qr, fecha_uso, creado_en, expira_en)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           (id, company_id, viaje_id, pasajero_id, numero_asiento, tipo_ubicacion, numero_de_pie, estado, metodo_pago, aprobado_por_conductor_id, aprobado_efectivo_en, codigo_qr, fecha_uso, creado_en, expira_en, parada_origen_id, parada_destino_id, tarifa_id, precio_pagado, categoria_tarifa, porcentaje_descuento)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
          RETURNING ${COLUMNAS_BOLETO}`,
         [
           boleto.id,
@@ -165,18 +216,34 @@ export class PostgresBoletoRepository implements BoletoRepository {
           boleto.viajeId,
           boleto.pasajeroId,
           boleto.getNumeroAsiento,
+          boleto.getTipoUbicacion,
+          boleto.getNumeroDePie ?? null,
           boleto.getEstado,
+          boleto.getMetodoPago,
+          boleto.getAprobadoPorConductorId ?? null,
+          boleto.getAprobadoEfectivoEn
+            ? boleto.getAprobadoEfectivoEn.toISOString()
+            : null,
           boleto.getCodigoQR,
           boleto.getFechaUso
             ? boleto.getFechaUso.toISOString()
             : null,
           boleto.creadoEn.toISOString(),
           boleto.getExpiraEn ? boleto.getExpiraEn.toISOString() : null,
+          boleto.getParadaOrigenId ?? null,
+          boleto.getParadaDestinoId ?? null,
+          boleto.getTarifaId ?? null,
+          boleto.getPrecioPagado ?? null,
+          boleto.getCategoriaTarifa,
+          boleto.getPorcentajeDescuento,
         ],
       );
       return aBoleto(filas[0]);
     } catch (error) {
-      if (esViolacionUnica(error, 'boletos_asiento_activo_key')) {
+      if (
+        esViolacionUnica(error, 'boletos_asiento_activo_key') ||
+        esViolacionUnica(error, 'boletos_de_pie_activo_key')
+      ) {
         throw new AsientoOcupado();
       }
       throw error;
@@ -191,10 +258,15 @@ export class PostgresBoletoRepository implements BoletoRepository {
             SET viaje_id = $3,
                 pasajero_id = $4,
                 numero_asiento = $5,
-                estado = $6,
-                codigo_qr = $7,
-                fecha_uso = $8,
-                expira_en = $9
+                tipo_ubicacion = $6,
+                numero_de_pie = $7,
+                estado = $8,
+                metodo_pago = $9,
+                aprobado_por_conductor_id = $10,
+                aprobado_efectivo_en = $11,
+                codigo_qr = $12,
+                fecha_uso = $13,
+                expira_en = $14
           WHERE company_id = $1 AND id = $2
           RETURNING ${COLUMNAS_BOLETO}`,
         [
@@ -203,7 +275,14 @@ export class PostgresBoletoRepository implements BoletoRepository {
           boleto.viajeId,
           boleto.pasajeroId,
           boleto.getNumeroAsiento,
+          boleto.getTipoUbicacion,
+          boleto.getNumeroDePie ?? null,
           boleto.getEstado,
+          boleto.getMetodoPago,
+          boleto.getAprobadoPorConductorId ?? null,
+          boleto.getAprobadoEfectivoEn
+            ? boleto.getAprobadoEfectivoEn.toISOString()
+            : null,
           boleto.getCodigoQR,
           boleto.getFechaUso
             ? boleto.getFechaUso.toISOString()
@@ -213,7 +292,10 @@ export class PostgresBoletoRepository implements BoletoRepository {
       );
       return filas.length > 0 ? aBoleto(filas[0]) : null;
     } catch (error) {
-      if (esViolacionUnica(error, 'boletos_asiento_activo_key')) {
+      if (
+        esViolacionUnica(error, 'boletos_asiento_activo_key') ||
+        esViolacionUnica(error, 'boletos_de_pie_activo_key')
+      ) {
         throw new AsientoOcupado();
       }
       throw error;
