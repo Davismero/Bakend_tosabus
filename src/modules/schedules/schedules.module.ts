@@ -100,5 +100,6 @@ import { SCHEDULE_REPOSITORY } from './infrastructure/tokens';
         new ListarTarifasPorRuta(repositorio),
     },
   ],
+  exports: [SCHEDULE_REPOSITORY],
 })
 export class SchedulesModule {}

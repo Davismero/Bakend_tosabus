@@ -5,6 +5,7 @@ export interface DatosBus {
   placa: string;
   modelo: string;
   capacidad: number;
+  capacidadDePie?: number;
 }
 
 /** Estados operativos que expone la API de flota (RF-32). */
@@ -59,6 +60,25 @@ function validarCapacidad(capacidad: number): number {
   return capacidad;
 }
 
+function validarCapacidadDePie(capacidadDePie: number | undefined): number {
+  const valor = capacidadDePie ?? 0;
+  if (
+    typeof valor !== 'number' ||
+    !Number.isInteger(valor) ||
+    valor < 0
+  ) {
+    throw new ErrorDominioBus(
+      'La capacidad de pie debe ser un número entero mayor o igual a 0',
+    );
+  }
+  if (valor > 50) {
+    throw new ErrorDominioBus(
+      'La capacidad de pie no puede superar 50 pasajeros',
+    );
+  }
+  return valor;
+}
+
 /**
  * Entidad Bus de la flota de una compañía (T-10, RF-32).
  * Reglas puras sin dependencias externas (§8 de AGENTS.md).
@@ -71,6 +91,7 @@ export class Bus {
     private modelo: string,
     private capacidad: number,
     private activo: boolean,
+    private capacidadDePie: number = 0,
   ) {}
 
   static crear(datos: {
@@ -79,6 +100,7 @@ export class Bus {
     placa: string;
     modelo: string;
     capacidad: number;
+    capacidadDePie?: number;
   }): Bus {
     return new Bus(
       datos.id,
@@ -87,6 +109,7 @@ export class Bus {
       validarModelo(datos.modelo),
       validarCapacidad(datos.capacidad),
       true,
+      validarCapacidadDePie(datos.capacidadDePie),
     );
   }
 
@@ -98,6 +121,7 @@ export class Bus {
     modelo: string;
     capacidad: number;
     activo: boolean;
+    capacidadDePie?: number;
   }): Bus {
     return new Bus(
       datos.id,
@@ -106,6 +130,7 @@ export class Bus {
       datos.modelo,
       datos.capacidad,
       datos.activo,
+      datos.capacidadDePie ?? 0,
     );
   }
 
@@ -121,6 +146,10 @@ export class Bus {
     return this.capacidad;
   }
 
+  get capacidadPasajerosDePie(): number {
+    return this.capacidadDePie;
+  }
+
   get estaActivo(): boolean {
     return this.activo;
   }
@@ -130,6 +159,9 @@ export class Bus {
     this.placa = validarPlaca(datos.placa);
     this.modelo = validarModelo(datos.modelo);
     this.capacidad = validarCapacidad(datos.capacidad);
+    if (datos.capacidadDePie !== undefined) {
+      this.capacidadDePie = validarCapacidadDePie(datos.capacidadDePie);
+    }
   }
 
   /** Desactiva el bus; no podrá asignarse a viajes nuevos (RF-32). */

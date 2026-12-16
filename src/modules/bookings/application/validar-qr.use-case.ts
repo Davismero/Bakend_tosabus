@@ -14,13 +14,20 @@ import {
  * Distingue boleto válido, ya usado e inválido, respetando el aislamiento por compañía.
  */
 export class ValidarQR {
-  constructor(private readonly repositorio: BoletoRepository) {}
+  constructor(
+    private readonly repositorio: BoletoRepository,
+    private readonly registrarPagoEfectivo?: (
+      boleto: Boleto,
+      conductorId: string,
+    ) => Promise<void>,
+  ) {}
 
   async ejecutar(
     datos: {
       codigoQR: string;
       conductorId: string;
       viajeId: string;
+      aprobarEfectivo?: boolean;
     },
     contexto: ContextoSeguridad,
   ): Promise<Boleto> {
@@ -40,12 +47,31 @@ export class ValidarQR {
       throw new BoletoYaUsado();
     }
 
-    if (boleto.getEstado !== 'emitido') {
-      throw new BoletoNoEmitido();
-    }
-
     if (boleto.viajeId !== datos.viajeId) {
       throw new ViajeNoCoincide();
+    }
+
+    if (boleto.getEstado === 'pendiente_efectivo') {
+      if (!datos.aprobarEfectivo) {
+        return boleto;
+      }
+      boleto.aprobarEfectivoYValidar(
+        datos.codigoQR,
+        datos.conductorId,
+        datos.viajeId,
+      );
+      const actualizado = await this.repositorio.actualizar(boleto);
+      if (!actualizado) {
+        throw new BoletoNoEncontrado();
+      }
+      await this.registrarPagoEfectivo
+        ?.(actualizado, datos.conductorId)
+        .catch(() => undefined);
+      return actualizado;
+    }
+
+    if (boleto.getEstado !== 'emitido') {
+      throw new BoletoNoEmitido();
     }
 
     boleto.validarQR(datos.codigoQR, datos.conductorId, datos.viajeId);

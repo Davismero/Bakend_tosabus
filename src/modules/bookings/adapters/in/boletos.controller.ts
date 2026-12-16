@@ -34,6 +34,7 @@ import { CrearReserva } from '../../application/crear-reserva.use-case';
 import { ExpirarReservas } from '../../application/expirar-reservas.use-case';
 import { ListarBoletos } from '../../application/listar-boletos.use-case';
 import { ObtenerBoleto } from '../../application/obtener-boleto.use-case';
+import { SolicitarPagoEfectivo } from '../../application/solicitar-pago-efectivo.use-case';
 import { ValidarQR } from '../../application/validar-qr.use-case';
 import { Boleto } from '../../domain/boleto.entity';
 import { ErrorDominioBoleto } from '../../domain/errores-dominio';
@@ -67,11 +68,23 @@ function aRespuesta(boleto: Boleto): BoletoResponseDto {
     viajeId: boleto.viajeId,
     pasajeroId: boleto.pasajeroId,
     numeroAsiento: boleto.getNumeroAsiento,
+    tipoUbicacion: boleto.getTipoUbicacion,
+    numeroDePie: boleto.getNumeroDePie,
+    etiquetaUbicacion: boleto.etiquetaUbicacion,
     estado: boleto.getEstado,
+    metodoPago: boleto.getMetodoPago,
+    aprobadoPorConductorId: boleto.getAprobadoPorConductorId,
+    aprobadoEfectivoEn: boleto.getAprobadoEfectivoEn,
     codigoQR: boleto.getCodigoQR,
     fechaUso: boleto.getFechaUso,
     creadoEn: boleto.creadoEn,
     expiraEn: boleto.getExpiraEn,
+    paradaOrigenId: boleto.getParadaOrigenId,
+    paradaDestinoId: boleto.getParadaDestinoId,
+    tarifaId: boleto.getTarifaId,
+    precioPagado: boleto.getPrecioPagado,
+    categoriaTarifa: boleto.getCategoriaTarifa,
+    porcentajeDescuento: boleto.getPorcentajeDescuento,
   };
 }
 
@@ -110,6 +123,7 @@ export class BoletosController {
     private readonly validarQrCaso: ValidarQR,
     private readonly expirarReservas: ExpirarReservas,
     private readonly cancelarReserva: CancelarReserva,
+    private readonly solicitarPagoEfectivoCaso?: SolicitarPagoEfectivo,
   ) {}
 
   @Post()
@@ -131,6 +145,11 @@ export class BoletosController {
           viajeId: datos.viajeId,
           pasajeroId: datos.pasajeroId,
           numeroAsiento: datos.numeroAsiento,
+          tipoUbicacion: datos.tipoUbicacion,
+          asignacionAutomatica: datos.asignacionAutomatica,
+          paradaOrigenId: datos.paradaOrigenId,
+          paradaDestinoId: datos.paradaDestinoId,
+          categoriaTarifa: datos.categoriaTarifa,
         },
         contextoDe(peticion),
       );
@@ -226,6 +245,31 @@ export class BoletosController {
     }
   }
 
+  @Post(':id/solicitar-efectivo')
+  @Roles('pasajero', 'administrador', 'superadministrador')
+  @ApiOperation({
+    summary:
+      'Convierte una reserva en voucher QR para pagar en efectivo al conductor',
+  })
+  @ApiOkResponse({ type: BoletoResponseDto })
+  async solicitarEfectivo(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Req() peticion: ContextoRequest,
+  ): Promise<BoletoResponseDto> {
+    try {
+      if (!this.solicitarPagoEfectivoCaso) {
+        throw new BadRequestException('Pago en efectivo no habilitado');
+      }
+      const boleto = await this.solicitarPagoEfectivoCaso.ejecutar(
+        id,
+        contextoDe(peticion),
+      );
+      return aRespuesta(boleto);
+    } catch (error) {
+      return traducirError(error);
+    }
+  }
+
   @Post('expirar')
   @Roles('administrador', 'superadministrador')
   @ApiOperation({
@@ -267,6 +311,7 @@ export class BoletosController {
           codigoQR: datos.codigoQR,
           conductorId: datos.conductorId,
           viajeId: datos.viajeId,
+          aprobarEfectivo: datos.aprobarEfectivo,
         },
         contextoDe(peticion),
       );

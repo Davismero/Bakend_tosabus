@@ -63,7 +63,7 @@ export class ObtenerComprobantePago {
       boletoId: boleto.id,
       pasajeroId: pago.pasajeroId,
       viajeId: boleto.viajeId,
-      numeroAsiento: boleto.getNumeroAsiento,
+      numeroAsiento: boleto.getNumeroAsiento ?? 0,
       codigoQR: boleto.getCodigoQR,
       monto: pago.monto,
       moneda: pago.moneda,

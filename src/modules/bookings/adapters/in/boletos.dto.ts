@@ -1,12 +1,21 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   Min,
 } from 'class-validator';
+import type {
+  CategoriaTarifa,
+  EstadoBoleto,
+  MetodoPagoBoleto,
+  TipoUbicacionBoleto,
+} from '../../domain/boleto.entity';
 
 export class CrearReservaDto {
   @ApiProperty({
@@ -27,10 +36,56 @@ export class CrearReservaDto {
   @IsUUID('4')
   pasajeroId!: string;
 
-  @ApiProperty({ example: '5', description: 'Número de asiento' })
+  @ApiPropertyOptional({
+    example: 5,
+    description:
+      'Número de asiento (opcional si asignacionAutomatica=true o tipoUbicacion=de_pie)',
+  })
+  @IsOptional()
   @IsNumber({}, { message: 'El número de asiento debe ser un número' })
   @Min(1, { message: 'El número de asiento debe ser mayor a 0' })
-  numeroAsiento!: number;
+  @Max(120, { message: 'El número de asiento no puede superar 120' })
+  numeroAsiento?: number;
+
+  @ApiPropertyOptional({
+    enum: ['asiento', 'de_pie'],
+    default: 'asiento',
+    description: 'Tipo de ubicación: asiento o de_pie',
+  })
+  @IsOptional()
+  @IsIn(['asiento', 'de_pie'])
+  tipoUbicacion?: TipoUbicacionBoleto;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Si es true, asigna automáticamente el primer asiento libre',
+  })
+  @IsOptional()
+  @IsBoolean()
+  asignacionAutomatica?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'ID de la parada de subida (para calcular tarifa por sector/tramo)',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  paradaOrigenId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID de la parada de bajada (para calcular tarifa por sector/tramo)',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  paradaDestinoId?: string;
+
+  @ApiPropertyOptional({
+    enum: ['general', 'medio_pasaje'],
+    default: 'general',
+    description: 'Categoría de tarifa: general (100%) o medio_pasaje (50% adulto mayor/niño)',
+  })
+  @IsOptional()
+  @IsIn(['general', 'medio_pasaje'])
+  categoriaTarifa?: CategoriaTarifa;
 }
 
 export class ValidarQRDto {
@@ -59,6 +114,15 @@ export class ValidarQRDto {
   @IsNotEmpty()
   @IsUUID('4')
   viajeId!: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Si es true, el conductor confirma el cobro en efectivo del voucher y valida el abordaje',
+  })
+  @IsOptional()
+  @IsBoolean()
+  aprobarEfectivo?: boolean;
 }
 
 export class ListarBoletosQueryDto {
@@ -97,17 +161,29 @@ export class BoletoResponseDto {
   @ApiProperty()
   pasajeroId!: string;
 
-  @ApiProperty()
-  numeroAsiento!: number;
+  @ApiPropertyOptional({ nullable: true })
+  numeroAsiento!: number | null;
+
+  @ApiProperty({ enum: ['asiento', 'de_pie'] })
+  tipoUbicacion!: TipoUbicacionBoleto;
+
+  @ApiPropertyOptional()
+  numeroDePie?: number;
+
+  @ApiProperty({ example: 'Asiento 4' })
+  etiquetaUbicacion!: string;
 
   @ApiProperty()
-  estado!:
-    | 'reservado'
-    | 'pagado'
-    | 'emitido'
-    | 'usado'
-    | 'cancelado'
-    | 'expirado';
+  estado!: EstadoBoleto;
+
+  @ApiProperty({ enum: ['tarjeta', 'efectivo'] })
+  metodoPago!: MetodoPagoBoleto;
+
+  @ApiPropertyOptional()
+  aprobadoPorConductorId?: string;
+
+  @ApiPropertyOptional({ type: String })
+  aprobadoEfectivoEn?: Date;
 
   @ApiPropertyOptional()
   codigoQR?: string;
@@ -123,4 +199,22 @@ export class BoletoResponseDto {
     description: 'Instante de expiración de la reserva sin pago (T-16, RF-12)',
   })
   expiraEn?: Date;
+
+  @ApiPropertyOptional()
+  paradaOrigenId?: string;
+
+  @ApiPropertyOptional()
+  paradaDestinoId?: string;
+
+  @ApiPropertyOptional()
+  tarifaId?: string;
+
+  @ApiPropertyOptional()
+  precioPagado?: number;
+
+  @ApiProperty({ enum: ['general', 'medio_pasaje'] })
+  categoriaTarifa!: CategoriaTarifa;
+
+  @ApiProperty({ example: 0 })
+  porcentajeDescuento!: number;
 }

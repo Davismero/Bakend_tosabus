@@ -232,6 +232,30 @@ const MIGRACIONES = [
     ),
     descripcion: 'perfil de usuario y tokens de recuperación con RLS (T-39, T-40, RF-03, RF-04)',
   },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'bookings',
+      'infrastructure',
+      'migrations',
+      '020_asiento_auto_de_pie_y_efectivo.sql',
+    ),
+    descripcion: 'capacidad de pie en buses, boletos de pie numerados y voucher en efectivo',
+  },
+  {
+    archivo: join(
+      __dirname,
+      '..',
+      'modules',
+      'bookings',
+      'infrastructure',
+      'migrations',
+      '021_boletos_categoria_tarifa.sql',
+    ),
+    descripcion: 'categoría de tarifa y descuento medio pasaje en boletos',
+  },
 ] as const;
 
 /** Aplica todas las migraciones SQL. La URL se lee del entorno, nunca del repo. */

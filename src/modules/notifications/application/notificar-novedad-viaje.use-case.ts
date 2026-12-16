@@ -53,6 +53,7 @@ export class NotificarNovedadViaje {
           .filter(
             (b) =>
               b.getEstado === 'reservado' ||
+              b.getEstado === 'pendiente_efectivo' ||
               b.getEstado === 'pagado' ||
               b.getEstado === 'emitido',
           )
